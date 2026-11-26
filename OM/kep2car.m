@@ -1,10 +1,10 @@
 function [rr, vv] = kep2car(a, e, i, OM, om, th, mu)
 % Transformation from Keplerian parameters to cartesian coordinates
 %
+% PROTOTYPE:
 % [rr, vv] = kep2car(a, e, i, OM, om, th, mu)
 %
-% ---------------------------------------------------------------
-% Input arguments:
+% INPUT:
 % a       [1x1]  semi-major axis                    [km]
 % e       [1x1]  eccentricity                       [-]
 % i       [1x1]  inclination                        [rad]
@@ -13,11 +13,19 @@ function [rr, vv] = kep2car(a, e, i, OM, om, th, mu)
 % th      [1x1]  true anomaly                       [rad]
 % mu      [1x1]  gravitational parameter            [km^3/s^2]
 %
-% ---------------------------------------------------------------
-% Output arguments:
+% OUTPUT:
 % rr      [3x1]  position vector                    [km]
 % vv      [3x1]  velocity vector                    [km/s]
-
+% 
+% CONTRIBUTORS:
+%  Abbondi      Anna
+%  Benassuti    Irene
+%  Naranza      Luca
+%  Romas        Codrut-Fernando
+%
+% VERSIONS:
+% 26-11-26: current version
+% 30-10-26: first implementation
 
     p = a * (1 - e^2);
     r = p / (1 + e * cos(th));

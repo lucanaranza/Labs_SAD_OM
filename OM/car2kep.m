@@ -1,21 +1,31 @@
 function [a, e, i, OM, om, th] = car2kep(rr, vv, mu)
 % Transformation from cartesian coordinates to keplerian
 %
+% PROTOTYPE:
 % [a, e, i, OM, om, th] = car2kep(rr, vv, mu)
-% -------------------------------------------------------------------------
-% Input arguments:
+% 
+% INPUT:
 % rr    [3x1]   position vector         [km]
 % vv    [3x1]   velocity vector         [km/s]
 % mu    [1x1]   gravitational parameter [km^3/s^2]
-% -------------------------------------------------------------------------
-% Output arguments:
+%
+% OUTPUT:
 % a     [1x1]   semi-major axis         [km]
 % e     [1x1]   eccentricity            [-]
 % i     [1x1]   inclination             [rad]
 % OM    [1x1]   RAAN                    [rad]
 % om    [1x1]   pericenter anomaly      [rad]
 % th    [1x1]   true anomaly            [rad]
-% -------------------------------------------------------------------------
+%
+% CONTRIBUTORS:
+%  Abbondi      Anna
+%  Benassuti    Irene
+%  Naranza      Luca
+%  Romas        Codrut-Fernando
+%
+% VERSIONS:
+% 26-11-26: current version
+% 30-10-26: first implementation
 
     kk  = [0; 0; 1];
     tol = 1e-6;        % tolerance used for circular orbit check

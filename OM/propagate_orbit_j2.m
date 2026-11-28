@@ -1,17 +1,31 @@
 function [t, Y, orb] = propagate_orbit_j2(r0, v0, tspan, mu_E, J2, Re)
 
-% propagate_orbit_j2 numerical propagation of J2-perturbed orbit
-% INPUTS:
-%   r0    initial position [3x1] or [1x3] (km)
-%   v0    initial speed [3x1] or [1x3] (km/s)
-%   tspan time vector for integration (s)
-%   mu_E  gravitational parameter (km^3/s^2)
-%   J2    second zonal harmonic (-)
-%   Re    Earth radius (km)
-% OUTPUTS:
-%   t     time step vector (s)
-%   Y     state matrix [x, y, z, vx, vy, vz]
-%   orb   struct with orbital parameters (h, e, eps, vr, vt, q)
+% numerical propagation of J2-perturbed orbit
+%
+% PROTOTYPE:
+%  [t, Y, orb] = propagate_orbit_j2(r0, v0, tspan, mu_E, J2, Re)
+%
+% INPUT:
+%   r0    [3x1] or [1x3]    initial position            [km]
+%   v0    [3x1] or [1x3]    initial speed               [km/s]
+%   tspan [nx1]             time vector for integration [s]
+%   mu_E  [1x1]             gravitational parameter     [km^3/s^2]
+%   J2    [1x1]             second zonal harmonic       [-]
+%   Re    [1x1]             Earth radius                [km]
+%
+% OUTPUT:
+%   t     [nx1]             time step vector            [s]
+%   Y     [6x1]             state matrix [x, y, z, vx, vy, vz]
+%   orb   [struct]          struct with orbital parameters (h, e, eps, vr, vt, q)
+%
+% CONTRIBUTORS:
+%  Abbondi      Anna
+%  Benassuti    Irene
+%  Naranza      Luca
+%  Romas        Codrut-Fernando
+%
+% VERSIONS:
+% 29-11-26: current version
 
 y0 = [r0(:); v0(:)];
 

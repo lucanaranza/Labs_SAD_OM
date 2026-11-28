@@ -11,7 +11,7 @@ AOP = deg2rad(0);       % [rad] Argument of Periapsis
 theta_0 = deg2rad(100); % [rad] True anomaly at t=0s
 
 % 1.1) Launcher Input parameters
-omega_0 = [0.02; 0.05; 0.08];   % [rad/s] Initial Angular Rates
+omega_0 = [0.00; 0.00; 0.00];   % [rad/s] Initial Angular Rates
 
 % 2) Constant Parameters: 
 G = 6.67E-11;               % [m^3/(kg*s^2)] Gravitational Constant

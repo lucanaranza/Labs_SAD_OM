@@ -35,14 +35,14 @@ function dy = ode_2bp(~, y, mu_E, J2, Re)
     
     rnorm = norm(r);
     
-    x = r(1);
+    x_pos = r(1);
     y_pos = r(2);
-    z = r(3);
+    z_pos = r(3);
     
     factor = (3/2) * J2 * mu_E * Re^2 / rnorm^4;
-    aJ2_x = factor * (x / rnorm) * (5 * (z^2 / rnorm^2) - 1);
-    aJ2_y = factor * (y_pos / rnorm) * (5 * (z^2 / rnorm^2) - 1);
-    aJ2_z = factor * (z / rnorm) * (5 * (z^2 / rnorm^2) - 3);
+    aJ2_x = factor * (x_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 1);
+    aJ2_y = factor * (y_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 1);
+    aJ2_z = factor * (z_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 3);
     
     aJ2 = [aJ2_x; aJ2_y; aJ2_z];
     

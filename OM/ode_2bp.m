@@ -1,19 +1,19 @@
-function dy = ode_2bp(~, y, mu_E, J2, Re)
+function ds = ode_2bp(~, ss, mu_E, J2, Re)
 
 % perturbed 2 body problem ode
 % 
 % PROTOTYPE:
-%  dy = ode_2bp(~, y, mu_E, J2, Re)
+%  ds = ode_2bp(~, ss, mu_E, J2, Re)
 %
 % INPUT:
 %   ~     [-]       time t (not needed)                     [-]
-%   y     [6x1]     state vector [rx; ry; rz; vx; vy; vz]   [km, km/s]
+%   ss    [6x1]     state vector [rx; ry; rz; vx; vy; vz]   [km, km/s]
 %   mu_E  [1x1]     gravitational parameter                 [km^3/s^2]      
 %   J2    [1x1]     second zonal harmonic                   [-]
 %   Re    [1x1]     central body radius                     [km]
 %
 % OUTPUT:
-%   dy    [6x1]     derivative of the state vector          [km/s, km/s^2]
+%   ds    [6x1]     derivative of the state vector          [km/s, km/s^2]
 %                   [vx; vy; vz; ax; ay; az]
 %
 % CONTRIBUTORS:
@@ -23,6 +23,7 @@ function dy = ode_2bp(~, y, mu_E, J2, Re)
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
+% 30-11-26: change variables' names
 % 29-11-26: first version
 
     if nargin < 5       % unperturbed case
@@ -30,22 +31,22 @@ function dy = ode_2bp(~, y, mu_E, J2, Re)
         Re = 0;
     end
 
-    r = y(1:3);
-    v = y(4:6);
+    rr = ss(1:3);
+    vv = ss(4:6);
     
-    rnorm = norm(r);
+    r = norm(rr);
     
-    x_pos = r(1);
-    y_pos = r(2);
-    z_pos = r(3);
+    x = rr(1);
+    y = rr(2);
+    z = rr(3);
     
-    factor = (3/2) * J2 * mu_E * Re^2 / rnorm^4;
-    aJ2_x = factor * (x_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 1);
-    aJ2_y = factor * (y_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 1);
-    aJ2_z = factor * (z_pos / rnorm) * (5 * (z_pos^2 / rnorm^2) - 3);
+    factor = (3/2) * J2 * mu_E * Re^2 / r^4;
+    aJ2_x = factor * (x / r) * (5 * (z^2 / r^2) - 1);
+    aJ2_y = factor * (y / r) * (5 * (z^2 / r^2) - 1);
+    aJ2_z = factor * (z / r) * (5 * (z^2 / r^2) - 3);
     
     aJ2 = [aJ2_x; aJ2_y; aJ2_z];
     
-    dy = [ v; 
-        (-mu_E / rnorm^3) * r + aJ2 ];
+    ds = [ vv; 
+          (-mu_E / r^3) * rr + aJ2 ];
 end

@@ -19,13 +19,14 @@ tspan = 0 : 5*T;
 
 theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg]
 
-[r0, v0] = kep2car(a, e, i, OM, om, th, mu_E);
+[rr0, vv0] = kep2car(a, e, i, OM, om, th, mu_E);
+ss0 = [rr0; vv0];
 
 %% Groud track of the nominal case
 
 J2 = 0;
 
-[alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
+[alpha, delta, long, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
 
 % Plot
 figure('Name','Ground track')
@@ -44,7 +45,7 @@ legend('Groundtrack','Start','End')
 
 J2 = astroConstants(33);
 
-[alpha_p, delta_p, long_p, lat_p] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
+[alpha_p, delta_p, long_p, lat_p] = groundTrack(rr0, vv0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
 
 % Plot
 figure('Name','Ground track in perturbed case')
@@ -61,4 +62,4 @@ legend('Groundtrack perturbed case','Start','End')
 
 %% Propagation of the orbit with the assigned perturbations
 
-[t, Y, orb] = propagate_orbit(r0, v0, tspan, mu_E, J2, Re);
+[t, ss, orb] = propagate_orbit(rr0, vv0, tspan, mu_E, J2, Re);

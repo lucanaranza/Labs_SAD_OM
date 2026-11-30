@@ -1,4 +1,4 @@
-function [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re)
+function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re)
 
 % plot the ground track of a space object
 %
@@ -6,8 +6,7 @@ function [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_
 %  [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re)
 %
 % INPUT:
-% r0                [3x1]   initial position {rx0, ry0, rz0}'           [km]
-% v0                [3x1]   initial velocity {vx0, vy0, vz0}'           [km/s]
+% ss0               [6x1]   initial state                               [km, km/s]
 % theta_G0          [1x1]   longitude of Greenwich at the initial time  [deg]
 % tspan             [nx1]   vector of times                             [s]
 % omega_E_deg_h     [1x1]   Earth's angular speed                       [deg/h]
@@ -18,7 +17,7 @@ function [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_
 % OUTPUT:
 % alpha             [1x1]   right ascension                             [deg]
 % delta             [1x1]   declination                                 [deg]
-% long              [1x1]   longitude                                   [deg]
+% lon               [1x1]   longitude                                   [deg]
 % lat               [1x1]   latitude                                    [deg]
 %
 % FUNCTIONS CALLED:
@@ -33,24 +32,24 @@ function [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_
 % VERSIONS:
 % 29-11-26: current version
 
-    [T, Y] = propagate_orbit(r0, v0, tspan, mu_E, J2, Re);
+
+    [t, ss] = propagate_orbit(ss0, tspan, mu_E, J2, Re);
     
-    x = Y(:,1);
-    y = Y(:,2);
-    z = Y(:,3);
-    r_norm = sqrt(x.^2 + y.^2 + z.^2);
+    xx = ss(:,1);
+    yy = ss(:,2);
+    zz = ss(:,3);
+    r  = sqrt(xx.^2 + yy.^2 + zz.^2);
     
     % Declination
-    delta = asin(z ./ r_norm);
+    delta = asin(zz ./ r);
     % Right ascension
-    alpha = atan2(y, x);
+    alpha = atan2(yy, xx);
     
     % Greenwich angle at every moment t
     omega_E_rad_s = omega_E_deg_h * (pi/180) / 3600;
-    theta_G = theta_G0 + omega_E_rad_s * (T - T(1)); 
+    theta_G = theta_G0 + omega_E_rad_s * (t - t(1)); 
     
     % Latitude and Longitude [deg]
     lat = rad2deg(delta);
-    lon = rad2deg(alpha - theta_G);
-    long = wrapTo180(lon);
+    lon = wrapTo180(rad2deg(alpha - theta_G));
 end

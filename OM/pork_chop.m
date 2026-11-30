@@ -1,4 +1,4 @@
-function DeltaV_opt = pork_chop(ibody1, ibody2, t1_min, t1_max, t2_min, t2_max, v_inf, plot_flag)
+function DeltaV_opt = pork_chop(ibody1, ibody2, t1_min, t1_max, t2_min, t2_max, dt, v_inf, plot_flag)
 % design a direct transfer trajectory between 2 planets
 % 
 % PROTOTYPE:
@@ -11,6 +11,7 @@ function DeltaV_opt = pork_chop(ibody1, ibody2, t1_min, t1_max, t2_min, t2_max, 
 % t1_max      [6x1]               launch window end       [yyyy mm dd hh mm ss]
 % t2_min      [6x1]               arrival window start    [yyyy mm dd hh mm ss]
 % t2_max      [6x1]               arrival window end      [yyyy mm dd hh mm ss]
+% dt          [1x1]       [day]   timestep (number of days)
 % v_inf       [1x1]       [km/s]  maximum excess velocity from launcher
 % plot_flag   [bool]              0: no plot, 1: plot
 %
@@ -39,9 +40,13 @@ function DeltaV_opt = pork_chop(ibody1, ibody2, t1_min, t1_max, t2_min, t2_max, 
     t1_max_mjd2000 = date2mjd2000(t1_max);
     t2_min_mjd2000 = date2mjd2000(t2_min);
     t2_max_mjd2000 = date2mjd2000(t2_max);
+
+    if ~exist('dt', 'var') || isempty(dt)
+        dt = 1;
+    end
     
-    t1_span = [t1_min_mjd2000 : t1_max_mjd2000];  
-    t2_span = [t2_min_mjd2000 : t2_max_mjd2000];  
+    t1_span = [t1_min_mjd2000 : dt : t1_max_mjd2000];  
+    t2_span = [t2_min_mjd2000 : dt : t2_max_mjd2000];  
     
     DeltaV_tot = NaN(length(t2_span), length(t1_span));
     

@@ -1,3 +1,5 @@
+%% Assignment 2
+
 clear
 clc
 
@@ -10,7 +12,6 @@ om = 0;
 th = 0;
 mu_E = astroConstants(13);
 Re = astroConstants(23);
-J2 = 0;
 omega_E_deg_h = 360 / astroConstants(53); % [deg/h]
 
 T = 2*pi*sqrt(a^3/mu_E);
@@ -20,10 +21,14 @@ theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg]
 
 [r0, v0] = kep2car(a, e, i, OM, om, th, mu_E);
 
+%% Groud track of the nominal case
+
+J2 = 0;
+
 [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
 
 % Plot
-figure()
+figure('Name','Ground track')
 image([-180,180],[90,-90],imread("EarthTexture.jpg"))
 hold on
 plot(long,lat,'LineStyle','none','Marker','.')
@@ -33,9 +38,27 @@ axis xy
 grid on
 xlabel('Longitude [deg]')
 ylabel('Latitude [deg]')
-title('Ground track')
-legend('Groundtrack original','Start originale','End original')
+legend('Groundtrack','Start','End')
 
-%% 
+%% Ground track in the perturbed case
 
-J2 = 0;
+J2 = astroConstants(33);
+
+[alpha_p, delta_p, long_p, lat_p] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
+
+% Plot
+figure('Name','Ground track in perturbed case')
+image([-180,180],[90,-90],imread("EarthTexture.jpg"))
+hold on
+plot(long_p,lat_p,'LineStyle','none','Marker','.')
+plot(long_p(1),lat_p(1),'Marker','o','LineWidth',3)
+plot(long_p(end),lat_p(end),'Marker','Square','LineWidth',3)
+axis xy
+grid on
+xlabel('Longitude [deg]')
+ylabel('Latitude [deg]')
+legend('Groundtrack perturbed case','Start','End')
+
+%% Propagation of the orbit with the assigned perturbations
+
+[t, Y, orb] = propagate_orbit(r0, v0, tspan, mu_E, J2, Re);

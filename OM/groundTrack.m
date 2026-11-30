@@ -33,11 +33,7 @@ function [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_
 % VERSIONS:
 % 29-11-26: current version
 
-    if nargin < 7 || isempty(J2) || J2 == 0
-        [T, Y] = propagate_orbit(r0, v0, tspan, mu_E);
-    else
-        [T, Y] = propagate_orbit_j2(r0, v0, tspan, mu_E, J2, Re);
-    end
+    [T, Y] = propagate_orbit(r0, v0, tspan, mu_E, J2, Re);
     
     x = Y(:,1);
     y = Y(:,2);

@@ -116,46 +116,36 @@ M_misalign = [1,  g_xy,  g_xz;
               g_yx,  1,  g_yz;
               g_zx,  g_zy, 1];
 
-%% Star Tracker Parameters
-% Load catalog
-T = readtable('star_map.xlsx');
-S_all = [T.p_x, T.p_y, T.p_z]'; % 3 x 60
+%% Star Tracker Parameters (6 fixed stars in FOV, boresight +Y_B)
+N_stars = 6;
 
-% Set dimensions for Simulink (Full Catalog)
-S_catalog = S_all; 
-N_stars = size(S_catalog, 2); % 60
-S_T = S_catalog';             % 60 x 3
+% Off-boresight angles [rad] around +Y_B (all well inside FoV_half_deg = 12.7 deg)
+ang_x = [ 0.5,  6.0, -5.5,  5.0, -6.5,  2.0] * (pi/180);
+ang_z = [ 1.0,  5.5,  6.0, -5.0, -4.5, -6.5] * (pi/180);
 
-% Misalignment
-alpha_rad = 0;
-A_e = [ 1,          alpha_rad, -alpha_rad;
-       -alpha_rad,  1,          alpha_rad;
-        alpha_rad, -alpha_rad,  1 ];
-S_tilde = A_e * S_catalog;     % 3 x 60
+% Unit vectors in body frame (3 x 6)
+B_virt = [tan(ang_x); ones(1, N_stars); tan(ang_z)];
+B_virt = B_virt ./ sqrt(sum(B_virt.^2, 1));
 
-% Set FOV
-FoV_half_deg = 12.7; 
+% Field of View (retained for the Simulink FOV check block)
+FoV_half_deg = 12.7;
 cos_FoV = cosd(FoV_half_deg);
 
-% Boresight Alnilam (for plotting only, since Simulink uses the full 60)
-boresight_vector = [0.47799905; 0.12671554; 0.86917207];
-boresight_vector = boresight_vector / norm(boresight_vector);
-
-% Filter stars (for plotting only)
-cos_angles = boresight_vector' * S_all;
-angles_deg = acos(cos_angles) * (180/pi);
-valid_idx  = find(angles_deg <= FoV_half_deg);
-S_visible  = S_all(:, valid_idx); % 5 stars
-
-% Optics & Noise (Sagitta 10" specification)
+% Optics & Noise (Sagitta 10" specification, 2" cross-boresight 1-sigma)
 f = 0.05;
-sigma_rad = (2 / 3600) * (pi / 180); %Error based on the cross boresight error of 2" (2 arcseconds)
+sigma_rad = (2 / 3600) * (pi / 180);
 var_uv = (f * tan(sigma_rad))^2;
 
-% Noise seeds
+% Noise seeds (1 x 6 channels)
 rng(42);
 seed_u = randi(1000000, 1, N_stars);
 seed_v = randi(1000000, 1, N_stars) + 1;
+
+%% Physical Thresholds for ST_valid (Exclusion Zones + Rate Limit)
+omega_max_ST = 1.5 * (pi/180); % [rad/s] Max angular rate for valid ST lock
+cos_sun_excl = cos(40 * (pi/180)); % Cosine of Sun exclusion angle (40 deg)
+R_E = 6371e3; % [km] Earth radius
+earth_margin = 20 * (pi/180); % [rad] FoV_half_deg + Earth atmosphere margin
 
 %% A_target matrix (currently the constellation Cassiopeia)
 
@@ -168,6 +158,42 @@ u1 = cross(ref, b); u1 = u1 / norm(u1);
 u2 = cross(b, u1);  u2 = u2 / norm(u2);
 
 A_target = [u2'; b'; u1']; % A_target * b = [0; 1; 0], det = +1
+
+%% Lqr
+hr0 = 0.03; % [Nm]
+Aw = [0, 0, hr0/Ixx;
+    0, 0, 0;
+    -(hr0/Izz),    0,    0;];
+
+A = [Aw, zeros(3);
+    eye(3), zeros(3)];
+
+B = [I_inv;
+    zeros(3)];
+
+%alpha_x = out.alpha_x;
+%alpha_y = out.alpha_y;
+%alpha_z = out.alpha_z;
+
+omega_x = 0.3;
+omega_y = 0.2;
+omega_z = 0.4;
+
+x_state = [omega_x,omega_y,omega_z];
+
+%% Task 1
+A_pid = Aw;
+
+B_pid = I_inv;
+C = eye(3);
+D = zeros(3);
+sys = ss(A_pid, B_pid,C,D);
+
+pzmap(sys)
+
+poles = [-1.33e-01; -0.15; -0.02];
+
+K_d = place(A_pid,B_pid,poles);
 
 %% Task 5: Run simulation and plots
 % Run Simulation
@@ -227,37 +253,18 @@ figure('Name', 'Attitude Errors [arcsec]');
 
 subplot(3,1,1);
 plot(t_tilde, error_roll_arcsec, 'b', 'LineWidth', 1);
-grid on; ylabel('Roll ["]'); 
-title('Boresight Error');
+grid on; ylabel('Pitch ["]'); 
+title('Cross-Boresight 1');
 
 subplot(3,1,2);
 plot(t_tilde, error_pitch_arcsec, 'r', 'LineWidth', 1);
-grid on; ylabel('Pitch ["]'); 
-title('Cross-Boresight 1');
+grid on; ylabel('Roll ["]'); 
+title('Boresight Error');
 
 subplot(3,1,3);
 plot(t_tilde, error_yaw_arcsec, 'k', 'LineWidth', 1);
 grid on; ylabel('Yaw ["]'); xlabel('Time [s]');
 title('Cross-Boresight 2');
-
-% Plot Star Catalog Distribution
-figure('Name', 'Star Catalog - Global vs FOV');
-hold on; grid on; axis equal;
-
-% Plot the 55 stars outside the camera FOV
-plot3(S_all(1,:), S_all(2,:), S_all(3,:), 'b.', 'MarkerSize', 10, 'DisplayName', 'Global Catalog (60 stars)');
-
-% Plot the 5 stars focused by the camera
-plot3(S_visible(1,:), S_visible(2,:), S_visible(3,:), 'r*', 'MarkerSize', 12, 'DisplayName', 'Visible Cluster in FOV (5 stars)');
-
-% Plot sensor boresight direction
-quiver3(0, 0, 0, boresight_vector(1), boresight_vector(2), boresight_vector(3), 1.2, 'k', 'LineWidth', 2, 'DisplayName', 'Optical Axis (Boresight)');
-
-xlabel('X'); ylabel('Y'); zlabel('Z');
-title('Star Distribution and Sensor Field of View');
-legend('show', 'Location', 'best');
-view(30, 20);
-hold off;
 
 figure()
 hold on; grid on;

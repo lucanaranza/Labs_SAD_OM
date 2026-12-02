@@ -35,9 +35,9 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
 
     [t, ss] = propagate_orbit(ss0, tspan, mu_E, J2, Re);
     
-    xx = ss(:,1);
-    yy = ss(:,2);
-    zz = ss(:,3);
+    xx = ss(:, 1);
+    yy = ss(:, 2);
+    zz = ss(:, 3);
     r  = sqrt(xx.^2 + yy.^2 + zz.^2);
     
     % Declination
@@ -47,6 +47,7 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
     
     % Greenwich angle at every moment t
     omega_E_rad_s = omega_E_deg_h * (pi/180) / 3600;
+    theta_G0 = deg2rad(theta_G0);
     theta_G = theta_G0 + omega_E_rad_s * (t - t(1)); 
     
     % Latitude and Longitude [deg]

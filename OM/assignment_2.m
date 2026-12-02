@@ -6,9 +6,9 @@ clc
 % Data
 a = 0.69246456*1e4; % [km]
 e = 0.0402;
-i = 39; % [deg]
-OM = 0;
-om = 0;
+i = deg2rad(39); 
+OM = deg2rad(321);
+om = deg2rad(345);
 th = 0;
 mu_E = astroConstants(13);
 Re = astroConstants(23);
@@ -17,7 +17,7 @@ omega_E_deg_h = 360 / astroConstants(53); % [deg/h]
 T = 2*pi*sqrt(a^3/mu_E);
 tspan = 0 : 5*T;
 
-theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg]
+theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg] 
 
 [rr0, vv0] = kep2car(a, e, i, OM, om, th, mu_E);
 ss0 = [rr0; vv0];

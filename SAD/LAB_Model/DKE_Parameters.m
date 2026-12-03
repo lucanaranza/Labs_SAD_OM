@@ -11,7 +11,7 @@ AOP = deg2rad(0);       % [rad] Argument of Periapsis
 theta_0 = deg2rad(100); % [rad] True anomaly at t=0s
 
 % 1.1) Launcher Input parameters
-omega_0 = [0.00; 0.00; 0.00];   % [rad/s] Initial Angular Rates
+omega_0 = [0.03; 0.07; 0.05];   % [rad/s] Initial Angular Rates
 
 % 2) Constant Parameters: 
 G = 6.67E-11;               % [m^3/(kg*s^2)] Gravitational Constant
@@ -160,7 +160,19 @@ u2 = cross(b, u1);  u2 = u2 / norm(u2);
 A_target = [u2'; b'; u1']; % A_target * b = [0; 1; 0], det = +1
 
 %% Lqr
-hr0 = 0.03; % [Nm]
+hr0 = 0.025; % [Nm] 2500 rpm start for IW
+w_det  = deg2rad(0.01); % [rad/s]
+t_det = 150; % [s]
+
+% finding poles
+sigma = log(norm(omega_0) / w_det) / t_det;
+%poles = -sigma * [1.00; 1.01; 1.02];
+
+wn = hr0 / sqrt(Ixx * Izz); %natural freq
+%poles = [-sigma + 1i*wn;
+%    -sigma - 1i*wn;
+%    -sigma];
+
 Aw = [0, 0, hr0/Ixx;
     0, 0, 0;
     -(hr0/Izz),    0,    0;];
@@ -171,33 +183,25 @@ A = [Aw, zeros(3);
 B = [I_inv;
     zeros(3)];
 
-%alpha_x = out.alpha_x;
-%alpha_y = out.alpha_y;
-%alpha_z = out.alpha_z;
-
-omega_x = 0.3;
-omega_y = 0.2;
-omega_z = 0.4;
-
-x_state = [omega_x,omega_y,omega_z];
-
 %% Task 1
-A_pid = Aw;
+A_det = Aw;
 
-B_pid = I_inv;
-C = eye(3);
-D = zeros(3);
-sys = ss(A_pid, B_pid,C,D);
+B_det = I_inv;
 
-pzmap(sys)
+%K_d = place(A_det,B_det,poles);
+%place() with real and complex poles adds off-diagonal terms based on hr0 
+%to cancel the IW gyroscopic coupling, wasting peak torque
+K_d = sigma * I_depl;
 
-poles = [-1.33e-01; -0.15; -0.02];
-
-K_d = place(A_pid,B_pid,poles);
+% Math verification
+eig_cl = eig(A_det - B_det * K_d); %needs to be identical to 'poles'
+u0 = -K_d * omega_0;
+fprintf('initial torque u(0): [%.2f, %.2f, %.2f] mNm (max 8.00 mNm)\n', u0*1e3);
+disp('Matrix K_d:'); disp(K_d);
 
 %% Task 5: Run simulation and plots
 % Run Simulation
-out = sim('DKE', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', 'Tf');
+out = sim('Lab10', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '400');
 
 %Data extraction
 t = out.t;

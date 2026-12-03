@@ -11,7 +11,8 @@ AOP = deg2rad(0);       % [rad] Argument of Periapsis
 theta_0 = deg2rad(100); % [rad] True anomaly at t=0s
 
 % 1.1) Launcher Input parameters
-omega_0 = [0.03; 0.07; 0.05];   % [rad/s] Initial Angular Rates
+omega_0 = [0.01; 0.01; 0.01];   % [rad/s] Initial Angular Rates
+A0 = eye(3);
 
 % 2) Constant Parameters: 
 G = 6.67E-11;               % [m^3/(kg*s^2)] Gravitational Constant
@@ -162,7 +163,7 @@ A_target = [u2'; b'; u1']; % A_target * b = [0; 1; 0], det = +1
 %% Lqr
 hr0 = 0.025; % [Nm] 2500 rpm start for IW
 w_det  = deg2rad(0.01); % [rad/s]
-t_det = 150; % [s]
+t_det = 100; % [s]
 
 % finding poles
 sigma = log(norm(omega_0) / w_det) / t_det;
@@ -173,9 +174,21 @@ wn = hr0 / sqrt(Ixx * Izz); %natural freq
 %    -sigma - 1i*wn;
 %    -sigma];
 
-Aw = [0, 0, hr0/Ixx;
-    0, 0, 0;
-    -(hr0/Izz),    0,    0;];
+Aw = [0, -(hr0/Ixx), 0;
+      hr0/Iyy, 0, 0;
+      0,    0,    0;];
+
+%% de-tumbling
+A_det = Aw;
+
+B_det = I_inv;
+
+%K_det = place(A_det,B_det,poles);
+%place() with real and complex poles adds off-diagonal terms based on hr0 
+%to cancel the IW gyroscopic coupling, wasting peak torque
+K_det = sigma * I_depl;
+
+%% Lqr
 
 A = [Aw, zeros(3);
     eye(3), zeros(3)];
@@ -183,32 +196,56 @@ A = [Aw, zeros(3);
 B = [I_inv;
     zeros(3)];
 
-%% Task 1
-A_det = Aw;
+x_alpha_dot = deg2rad(1.5);
+x_theta = deg2rad(5);
 
-B_det = I_inv;
+Q = diag([repmat(1/x_alpha_dot^2,1,3),repmat(1/x_theta^2,1,3)]);
 
-%K_d = place(A_det,B_det,poles);
-%place() with real and complex poles adds off-diagonal terms based on hr0 
-%to cancel the IW gyroscopic coupling, wasting peak torque
-K_d = sigma * I_depl;
+u_max = 0.0004; % [Nm]
+
+R = diag(repmat(1/u_max^2,1,3));
+
+K_lqr = lqr(A,B,Q,R);
 
 % Math verification
-eig_cl = eig(A_det - B_det * K_d); %needs to be identical to 'poles'
-u0 = -K_d * omega_0;
-fprintf('initial torque u(0): [%.2f, %.2f, %.2f] mNm (max 8.00 mNm)\n', u0*1e3);
-disp('Matrix K_d:'); disp(K_d);
+%eig_cl = eig(A_det - B_det * K_det); %needs to be identical to 'poles'
+%u0 = -K_det * omega_0;
+%fprintf('initial torque u(0): [%.2f, %.2f, %.2f] mNm (max 8.00 mNm)\n', u0*1e3);
+%disp('Matrix K_d:'); disp(K_det);
+
+%% Lyapunov
+k1 = mean(diag(K_lqr(1:3,1:3)));
+k2 = mean(diag(K_lqr(1:3,4:6)));
+I_wheel = 10*10^-5;
+OOmega_max = 524;
 
 %% Task 5: Run simulation and plots
 % Run Simulation
-out = sim('Lab10', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '400');
-
+out = sim('Lab10', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '600');
 %Data extraction
 t = out.t;
 M_srp = out.M_srp;
 M_mag = out.M_mag;
 M_gg  = out.M_gg;
 r_N   = out.r_N; 
+A_last = out.A_last;
+sat = out.sat;
+ctrl_trq = out.control_torque;
+norm_trq = vecnorm(ctrl_trq');
+figure()
+plot(t, ctrl_trq);
+hold on 
+yline(mean(norm_trq));
+
+figure()
+plot(t, sat);
+hold on
+yline(OOmega_max);
+yline(-OOmega_max);
+grid on
+legend('X-axis', 'Y-axis', 'Z-axis', 'Max')
+
+A_error = A_target - A_last;
 
 omega_body = out.omega_body;
 omega_norm = vecnorm(omega_body,2,2);

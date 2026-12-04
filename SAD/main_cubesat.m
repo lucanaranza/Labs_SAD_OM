@@ -233,7 +233,7 @@ OOmega_max = 524;
 
 %% Task 5: Run simulation and plots
 % Run Simulation
-out = sim('Lab10', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '600');
+out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '600');
 %Data extraction
 t = out.t;
 M_srp = out.M_srp;

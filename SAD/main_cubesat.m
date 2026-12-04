@@ -214,6 +214,8 @@ K_lqr = lqr(A,B,Q_lqr,R_lqr);
 %disp('Matrix K_d:'); disp(K_det);
 
 %% Lyapunov
+t_ss = 60; % [s] time for reference to reach 99.3% of steady state
+tau = 1 / (5 * t_ss);
 
 x_lyap = 1;
 
@@ -241,12 +243,13 @@ M_mag = out.M_mag;
 M_gg  = out.M_gg;
 r_N   = out.r_N; 
 A_last = out.A_last;
-sat = out.sat;
-ctrl_trq = out.control_torque;
-norm_trq = vecnorm(ctrl_trq');
+sat = squeeze(out.sat);
+ctrl_trq = squeeze(out.u);
+norm_trq = vecnorm(ctrl_trq)';
+
 figure()
 plot(t, ctrl_trq);
-hold on 
+hold on
 yline(mean(norm_trq));
 
 figure()
@@ -259,8 +262,8 @@ legend('X-axis', 'Y-axis', 'Z-axis', 'Max')
 
 A_error = A_target - A_last;
 
-omega_body = out.omega_body;
-omega_norm = vecnorm(omega_body,2,2);
+omega_body = squeeze(out.omega_body);
+omega_norm = vecnorm(omega_body)';
 
 A_real = out.A_real; 
 A_est  = out.A_est;   
@@ -301,7 +304,7 @@ error_roll_arcsec  = error_roll  * arcsec_conv;
 error_pitch_arcsec = error_pitch * arcsec_conv;
 error_yaw_arcsec   = error_yaw   * arcsec_conv;
 
-% Plot Attitude Errors
+%% Plot Attitude Errors
 figure('Name', 'Attitude Errors [arcsec]');
 
 subplot(3,1,1);
@@ -319,11 +322,13 @@ plot(t_tilde, error_yaw_arcsec, 'k', 'LineWidth', 1);
 grid on; ylabel('Yaw ["]'); xlabel('Time [s]');
 title('Cross-Boresight 2');
 
+%%
 figure()
-hold on; grid on;
-plot(t, omega_body(:,1), "Color", 'r');
-plot(t, omega_body(:,2), "Color", 'g');
-plot(t, omega_body(:,3), "Color", 'b');
+plot(t, omega_body(1, :), "Color", 'r');
+hold on;
+grid on;
+plot(t, omega_body(2, :), "Color", 'g');
+plot(t, omega_body(3, :), "Color", 'b');
 plot(t, omega_norm, "Color", 'm');
 xlabel('Time [s]');
 ylabel('Angular velocity [rad/s]');

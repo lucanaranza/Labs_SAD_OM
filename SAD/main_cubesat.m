@@ -8,7 +8,7 @@ e = 0.01;               % []    Eccentricity
 i = deg2rad(45);        % [rad] Inclination
 RAAN = deg2rad(0);      % [rad] Right Ascension of ascending node
 AOP = deg2rad(0);       % [rad] Argument of Periapsis
-theta_0 = deg2rad(100); % [rad] True anomaly at t=0s
+theta_0 = deg2rad(0); % [rad] True anomaly at t=0s
 
 % 1.1) Launcher Input parameters
 omega_0 = [0.03; 0.07; 0.05];   % [rad/s] Initial Angular Rates
@@ -31,7 +31,9 @@ g11 =  -1450.9E-9;
 h11 =   4652.5E-9;   
 H0 = sqrt(g10^2 + g11^2 + h11^2);
 A0 = eye(3);                % [] Preallocation of DCM Matrix at t=0s
-
+A0_true = [ 0.36, -0.48,  0.80;
+            0.80,  0.60,  0.00;
+           -0.48,  0.64,  0.60]; % random initial orientation matrix (different from A0 in dead reckoning)
 % 3) Initial Calculations dependant on Input Parameters and Constant
 % Parameters
 a = R_e + h;              % [m] Semi-Major Axis
@@ -124,7 +126,7 @@ ang_x = [ 0.5,  6.0, -5.5,  5.0, -6.5,  2.0] * (pi/180);
 ang_z = [ 1.0,  5.5,  6.0, -5.0, -4.5, -6.5] * (pi/180);
 
 % Unit vectors in body frame (3 x 6)
-B_virt = [tan(ang_x); ones(1, N_stars); tan(ang_z)];
+B_virt = [tan(ang_x); tan(ang_z); ones(1, N_stars)];
 B_virt = B_virt ./ sqrt(sum(B_virt.^2, 1));
 
 % Field of View (retained for the Simulink FOV check block)
@@ -142,22 +144,21 @@ seed_u = randi(1000000, 1, N_stars);
 seed_v = randi(1000000, 1, N_stars) + 1;
 
 %% Physical Thresholds for ST_valid (Exclusion Zones + Rate Limit)
-omega_max_ST = 1.5 * (pi/180); % [rad/s] Max angular rate for valid ST lock
+omega_max_ST = deg2rad(1.5); % [rad/s] Max angular rate for valid ST lock
 cos_sun_excl = cos(40 * (pi/180)); % Cosine of Sun exclusion angle (40 deg)
 R_E = 6371e3; % [km] Earth radius
 earth_margin = 20 * (pi/180); % [rad] FoV_half_deg + Earth atmosphere margin
 
-%% A_target matrix (currently the constellation Cassiopeia)
+% Orbit normal vector (always 90 deg from Earth nadir and Sun at t = 0)
+h_orb = [sin(RAAN)*sin(i); -cos(RAAN)*sin(i); cos(i)];
 
-% Target DCM aligning +Y_body (StarTracker position) with Cassiopeia boresight
+%% A_target (Eclipse: +Y_B on Cassiopeia, +Z_B aligned as close as possible to h_orb)
 b = [0.47799905; 0.12671554; 0.86917207];
 b = b / norm(b);
 
-ref = [0; 0; 1]; % Auxiliary inertial vector (not parallel to b)
-u1 = cross(ref, b); u1 = u1 / norm(u1);
-u2 = cross(b, u1);  u2 = u2 / norm(u2);
-
-A_target = [u2'; b'; u1']; % A_target * b = [0; 1; 0], det = +1
+x_cass = cross(b, h_orb); x_cass = x_cass / norm(x_cass);
+z_cass = cross(x_cass, b);
+A_target = [x_cass'; b'; z_cass']; % A_target * b = [0; 1; 0], det = +1
 
 %% Actuators: [X (RW); Y (IW); Z (RW)]
 rpm2rad = 2*pi / 60;
@@ -250,7 +251,7 @@ x_lyap = 1;
 
 Q_lyap = diag([repmat(1/x_alpha_dot_lyap^2,1,3), repmat(1/x_lyap^2,1,3)]);
 
-u_max_lyap = 0.0025; % [Nm]
+u_max_lyap = 0.0010; % [Nm]
 
 R_lyap = diag(repmat(1/u_max_lyap^2,1,3));
 
@@ -259,9 +260,18 @@ K_lyap = lqr(A,B,Q_lyap,R_lyap);
 k1 = mean(diag(K_lyap(:,1:3)));
 k2 = mean(diag(K_lyap(:,4:6)));
 
+%% A_target_sun (Sunlight: +X_B on Sun, +Z_B aligned with h_orb)
+t_mid = 0;
+s = [cos(n_s * t_mid); sin(n_s * t_mid) * cos(epsilon); sin(n_s * t_mid) * sin(epsilon)];
+s = s / norm(s);
+
+y_sun = cross(h_orb, s); y_sun = y_sun / norm(y_sun);
+z_sun = cross(s, y_sun);
+A_target_sun = [s'; y_sun'; z_sun']; % A_target_sun * s = [1; 0; 0], det = +1
+
 %% Task 5: Run simulation and plots
 % Run Simulation
-out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', '600');
+out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', 'Tf');
 %Data extraction
 t = out.t;
 M_srp = out.M_srp;
@@ -383,16 +393,6 @@ quiver3(r_N(1,1), r_N(1,2), r_N(1,3), ...
     dir_vector(1), dir_vector(2), dir_vector(3), ...
     'Color', 'r', 'LineWidth', 2.5, 'MaxHeadSize', 0.5);
 
-%Sun vector at t=0
-S_N_out = out.S_N_out;
-S_vec = S_N_out(1, :); 
-
-S_vec = S_vec / norm(S_vec);
-L = R_e * 2;
-quiver3(0, 0, 0, S_vec(1)*L, S_vec(2)*L, S_vec(3)*L, ...
-    'Color', 'y', 'LineWidth', 2);
-text(S_vec(1)*L*1.1, S_vec(2)*L*1.1, S_vec(3)*L*1.1, 'SUN', 'Color', 'y');
-
 % 1) Ideal (controller u) vs Real (wheel M_c) torque
 labels = {'X', 'Y', 'Z'};
 figure('Name', 'Torque: Ideal vs Real', 'Color', 'w');
@@ -444,3 +444,29 @@ title('True Pointing Error wrt A_{target}');
 
 err_T  = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target') - 1) / 2)));
 err_Tr = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target ) - 1) / 2)));
+
+%% True Pointing Error wrt Active Target (Sun / Cassiopeia)
+A_r = out.A_real;
+N_s = size(A_r, 3);
+t_a = linspace(0, out.tout(end), N_s)';
+ecl_at_a = interp1(t, double(out.its_eclipse_time), t_a, 'nearest') > 0.5;
+
+theta_err = zeros(N_s, 1);
+for k = 1:N_s
+    if ecl_at_a(k)
+        A_ref = A_target;
+    else
+        A_ref = A_target_sun;
+    end
+    c_val = (trace(A_r(:,:,k) * A_ref') - 1) / 2;
+    theta_err(k) = acosd(max(-1, min(1, c_val)));
+end
+
+figure('Name', 'True Pointing Error', 'Color', 'w');
+plot(t_a, theta_err, 'b', 'LineWidth', 1.2); hold on;
+if ~isempty(ecl_i)
+    xline(t(ecl_i), 'r--', 'Eclipse start');
+    xline(t(ecl_f), 'g--', 'Eclipse end');
+end
+grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
+title('True Pointing Error wrt Active Target (Sun / Cassiopeia)');

@@ -1,4 +1,4 @@
-function [DeltaV_opt,deltaV_fb,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
+function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
 % design a trajectory with flyby with the following steps:
 %   asteroid id_A --> planet id_P1 --> planet id_P2
 % 
@@ -20,7 +20,6 @@ function [DeltaV_opt,deltaV_fb,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1
 %
 % OUTPUT:
 % DeltaV_opt  [1x1]       [km/s]  propellant cost
-% deltaV_fb   [1x1]       [km/s]  cost of the powered manoeuvre at pericentre
 % t1_opt      [1x6]               departure time    [yyyy mm dd hh mm ss]
 % tfb_opt     [1x6]               fly-by time       [yyyy mm dd hh mm ss]
 % t2_opt      [1x6]               arrival time      [yyyy mm dd hh mm ss]
@@ -36,6 +35,7 @@ function [DeltaV_opt,deltaV_fb,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
+% 14-12-26: added outputs and printed values
 % 11-12-26: added powered fly-by
 % 10-12-26: first version
     
@@ -159,13 +159,13 @@ function [DeltaV_opt,deltaV_fb,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1
     r_p = r_p(kk_opt,jj_opt,ii_opt);
  
     % --- Display ---
-    fprintf('%-18s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
-    fprintf('%-18s %.3f km/s\n', 'Departure Delta V:', delta_v1_opt);
-    fprintf('%-18s %.3f km/s\n', 'Powered manoeuvre Delta V:', deltaV_fb);
-    fprintf('%-18s %.3f km/s\n', 'Arrival Delta V:', delta_v2_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Departure:', t1_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Fly-By:', tfb_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Arrival:', t2_opt);
-    fprintf('%-18s %.3f km\n', 'Pericentre:', r_p);
+    fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
+    fprintf('%-26s %.3f km/s\n', 'Departure Delta V:', delta_v1_opt);
+    fprintf('%-26s %.3f km/s\n', 'Powered manoeuvre Delta V:', deltaV_fb);
+    fprintf('%-26s %.3f km/s\n', 'Arrival Delta V:', delta_v2_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Departure:', t1_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Fly-By:', tfb_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Arrival:', t2_opt);
+    fprintf('%-26s %.3f km\n', 'Pericentre:', r_p);
 
 end

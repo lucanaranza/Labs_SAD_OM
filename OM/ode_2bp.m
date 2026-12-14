@@ -24,7 +24,7 @@ function ds = ode_2bp(~, ss, mu_E, J2, Re, drag)
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
-% 13-12-26: added atmospheric drag
+% 13-12-26: added atmospheric drag coefficient
 % 30-11-26: changed variables' names
 % 29-11-26: first version
 
@@ -43,16 +43,7 @@ vv = ss(4:6);
 
 r = norm(rr);
 
-x = rr(1);
-y = rr(2);
-z = rr(3);
-
-factor = (3/2) * J2 * mu_E * Re^2 / r^4;
-aJ2_x = factor * (x / r) * (5 * (z^2 / r^2) - 1);
-aJ2_y = factor * (y / r) * (5 * (z^2 / r^2) - 1);
-aJ2_z = factor * (z / r) * (5 * (z^2 / r^2) - 3);
-
-aJ2 = [aJ2_x; aJ2_y; aJ2_z];
+aJ2 = acc_J2(rr,mu_E,J2,Re);
 
 if isempty(drag)
     a_drag = [0; 0; 0];

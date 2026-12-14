@@ -3,7 +3,7 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
 % plot the ground track of a space object
 %
 % PROTOTYPE:
-%  [alpha, delta, long, lat] = groundTrack(r0, v0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re)
+% [alpha, delta, long, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re, drag)
 %
 % INPUT:
 % ss0               [6x1]   initial state                               [km, km/s]
@@ -16,13 +16,13 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
 % drag              [struct]atmospheric drag parameters                 [-]
 %
 % OUTPUT:
-% alpha             [1x1]   right ascension                             [deg]
-% delta             [1x1]   declination                                 [deg]
-% lon               [1x1]   longitude                                   [deg]
-% lat               [1x1]   latitude                                    [deg]
+% alpha             [1x1]   right ascension                             [rad]
+% delta             [1x1]   declination                                 [rad]
+% lon               [1x1]   longitude                                   [rad]
+% lat               [1x1]   latitude                                    [rad]
 %
 % FUNCTIONS CALLED:
-%  propagate_orbit, propagate_orbit_j2
+%  propagate_orbit
 %
 % CONTRIBUTORS:
 %  Abbondi      Anna
@@ -31,7 +31,8 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
-% 29-11-26: current version
+% 14-12-26: added drag coefficient
+% 29-11-26: first version
 
 if nargin < 8
     drag = [];

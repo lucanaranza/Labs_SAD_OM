@@ -26,7 +26,8 @@ function [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, Re, drag)
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
-% 29-11-26: current version
+% 14-12-26: added drag coefficient
+% 29-11-26: first version
 
 if nargin < 4 || isempty(J2)
     J2 = 0;

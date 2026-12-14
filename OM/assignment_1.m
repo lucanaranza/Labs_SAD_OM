@@ -18,15 +18,6 @@ id_E = 3;        % Earth @ uplanet
 [kep_M, ~] = uplanet (mjd2000_M, id_M);
 [kep_E, ~] = uplanet (mjd2000_f, id_E);
 
-figure('Name','Heliocentric trajectories')
-h = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
-hold on
-h = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
-h = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
-grid on
-legend('Asteroid','Mars','Earth')
-
-
 % period & sidereal period
 T_A = (2*pi * sqrt(kep_A(1)^3 / mu_S)) / (24*3600);
 T_M = (2*pi * sqrt(kep_E(1)^3 / mu_S)) / (24*3600);
@@ -57,11 +48,30 @@ tfb_max = [2034,08,15,00,00,00];
 t2_min  = [2035,09,21,00,00,00];
 t2_max  = [2035,09,22,00,00,00];
 
-mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
+[DeltaV_opt,deltaV_fb,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt);
 
-% mjd2000_i = date2mjd2000([2033,02,10,19,00,00]);
-% mjd2000_M = date2mjd2000([2034,08,14,00,00,00]);
-% mjd2000_f = date2mjd2000([2035,09,21,03,00,00]);
+% Find Keplerian parameters of the orbits knowing times
+mjd2000_t1 = date2mjd2000(t1_opt);
+mjd2000_tfb = date2mjd2000(tfb_opt);
+mjd2000_t2 = date2mjd2000(t2_opt);
+[kep_A, mass_A, M_A] = ephAsteroids(mjd2000_t1, id_A);
+[kep_M, ~] = uplanet(mjd2000_tfb, id_M);
+[kep_E, ~] = uplanet(mjd2000_t2, id_E);
 
+% Find cartesian parameters of departure, arrival, fly-by point
+[rr_A, ~] = kep2car(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), kep_A(6), mu_S);
+[rr_M, ~] = kep2car(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), kep_M(6), mu_S);
+[rr_E, ~] = kep2car(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), kep_E(6), mu_S);
 
+%% Plot of trajectories
 
+figure('Name','Heliocentric trajectories')
+h = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
+hold on
+h = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
+h = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
+plot3(rr_A(1,1),rr_A(2,1),rr_A(3,1),'o','LineWidth',1.5);
+plot3(rr_M(1,:),rr_M(2,:),rr_M(3,:),'o','LineWidth',1.5);
+plot3(rr_E(1,:),rr_E(2,:),rr_E(3,:),'o','LineWidth',1.5);
+grid on
+legend('Asteroid','Mars','Earth','Departure','Fly-by','Arrival')

@@ -1,4 +1,4 @@
-function deltaV_fb = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
+function [deltaV_fb,r_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
 
 % computes the propellant cost for a powered fly-by @ planet 1
 %
@@ -12,6 +12,7 @@ function deltaV_fb = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
 %
 % OUTPUT:
 % deltaV_fb [1x1]   [km/s]  propellant cost of the maneuver (norm)
+% r_p       [1x1]   [km]    pericentre of fly-by
 %
 % CALLED FUNCTIONS:
 %  astroConstants, pericenter
@@ -39,6 +40,7 @@ function deltaV_fb = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
     f_min = f(r_min);
     f_max = f(r_max);
     if ~isfinite(f_min) || ~isfinite(f_max) || f_min * f_max > 0
+        r_p = NaN;
         return
     end
 

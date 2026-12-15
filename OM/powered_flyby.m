@@ -41,19 +41,20 @@ function [deltaV_fb, h_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
     f_min = f(r_min);
     f_max = f(r_max);
     if ~isfinite(f_min) || ~isfinite(f_max) || f_min * f_max > 0
-        r_p = NaN;
+        h_p = NaN;
         return
     end
 
     r_p = fzero(f, [r_min, r_max]);
 
-    if r_p <= r_P1
-        warning('Pericenter lower than planet surface')
-        r_p = NaN;
+    h_p = r_p - r_P1;
+
+    if h_p <= h_min
+        warning('Pericenter too low')
+        h_p = NaN;
         return
     end
 
-    h_p = r_p - r_P1;
 
     % entry hyperbola
     a_i   = - mu_P1 / norm(vv_inf_i)^2;

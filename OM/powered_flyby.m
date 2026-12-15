@@ -1,4 +1,4 @@
-function [deltaV_fb,r_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
+function [deltaV_fb, h_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
 
 % computes the propellant cost for a powered fly-by @ planet 1
 %
@@ -35,8 +35,9 @@ function [deltaV_fb,r_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
 
     f = @(r_p) pericenter(r_p, delta, vv_inf_i, vv_inf_f, mu_P1);
 
-    r_min = r_P1;
-    r_max = 50 * r_P1;
+    h_min = 300;    % [km]
+    r_min = r_P1 + h_min;
+    r_max = 170 * r_P1;
     f_min = f(r_min);
     f_max = f(r_max);
     if ~isfinite(f_min) || ~isfinite(f_max) || f_min * f_max > 0
@@ -51,6 +52,8 @@ function [deltaV_fb,r_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
         r_p = NaN;
         return
     end
+
+    h_p = r_p - r_P1;
 
     % entry hyperbola
     a_i   = - mu_P1 / norm(vv_inf_i)^2;

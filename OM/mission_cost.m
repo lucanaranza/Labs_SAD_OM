@@ -1,4 +1,4 @@
-function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
+function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
 % design a trajectory with flyby with the following steps:
 %   asteroid id_A --> planet id_P1 --> planet id_P2
 % 
@@ -66,7 +66,8 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t
     deltaV_fb = NaN(length(t2_span), length(tfb_span), length(t1_span));
     delta_v1_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
     delta_v2_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
-    r_p = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    h_p = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    v_inf_i = NaN(length(t2_span), length(tfb_span), length(t1_span));
     
     for ii = 1 : length(t1_span)
     
@@ -110,6 +111,7 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t
     
                 delta_v1 = vv_tA - vv_A;    
                 vv_inf_i = vv_tP1_i - vv_P1;
+                v_inf_i(kk, jj, ii) = norm(vv_inf_i);
     
                 [~, ~, ~, ERROR, vv_tP1_f, vv_tP2, ~, ~] = lambertMR(rr_P1, rr_P2, ...
                     delta_t2, mu_S, orbitType, Nrev, Ncase, optionsLMR);
@@ -129,7 +131,7 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t
 
                 if abs(norm(vv_inf_i) - norm(vv_inf_f)) >= tol   % powered fly-by
 
-                    [deltaV_fb(kk,jj,ii),r_p(kk,jj,ii)] = powered_flyby(vv_inf_i, vv_inf_f, id_P1);
+                    [deltaV_fb(kk,jj,ii),h_p(kk,jj,ii)] = powered_flyby(vv_inf_i, vv_inf_f, id_P1);
                     if isnan(deltaV_fb(kk,jj,ii))
                         DeltaV_tot(kk, jj, ii) = NaN;   % infeasible fly-by
                         continue
@@ -156,7 +158,8 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t
     deltaV_fb = deltaV_fb(kk_opt,jj_opt,ii_opt);
     delta_v1_opt = delta_v1_opt(kk_opt,jj_opt,ii_opt);
     delta_v2_opt = delta_v2_opt(kk_opt,jj_opt,ii_opt);
-    r_p = r_p(kk_opt,jj_opt,ii_opt);
+    h_p = h_p(kk_opt,jj_opt,ii_opt);
+    v_inf_i = v_inf_i(kk_opt,jj_opt,ii_opt,:);
  
     % --- Display ---
     fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
@@ -166,6 +169,6 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t
     fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Departure:', t1_opt);
     fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Fly-By:', tfb_opt);
     fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Arrival:', t2_opt);
-    fprintf('%-26s %.3f km\n', 'Pericentre:', r_p);
+    fprintf('%-26s %.3f km\n', 'Pericentre:', h_p);
 
 end

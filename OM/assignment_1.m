@@ -20,12 +20,12 @@ id_E = 3;        % Earth @ uplanet
 
 % period & sidereal period
 T_A = (2*pi * sqrt(kep_A(1)^3 / mu_S)) / (24*3600);
-T_M = (2*pi * sqrt(kep_E(1)^3 / mu_S)) / (24*3600);
+T_M = (2*pi * sqrt(kep_M(1)^3 / mu_S)) / (24*3600);
 T_E = (2*pi * sqrt(kep_E(1)^3 / mu_S)) / (24*3600);
 
-T_AM = (T_A * T_M / abs(T_A - T_M)) / (24*3600);
-T_ME = (T_M * T_E / abs(T_M - T_E)) / (24*3600);
-T_EA = (T_E * T_A / abs(T_E - T_A)) / (24*3600);
+T_AM = (T_A * T_M / abs(T_A - T_M))
+T_ME = (T_M * T_E / abs(T_M - T_E))
+T_EA = (T_E * T_A / abs(T_E - T_A))
 
 % it repeats itself after 3 years circa
 
@@ -33,23 +33,23 @@ T_EA = (T_E * T_A / abs(T_E - T_A)) / (24*3600);
 
 % Hohmann transfer from asteroid to Mars to estimate time of fly-by
 a_t = kep_A(1)/2 + kep_M(1)/2;
-t_t = 2*pi*sqrt(a_t^3/mu_S)           % 3 years circa
+t_t = pi*sqrt(a_t^3/mu_S)           % 1.5 years circa
 
 % for Mars-Earth we assume 1 year as TOF
 
-dt = 1/24;    % [days]
+dt = 1;    % [days]
 
-t1_min  = [2033,02,10,00,00,00];
-t1_max  = [2033,02,11,00,00,00];
+t1_min  = [2031,04,28,00,00,00];
+t1_max  = [2031,04,28,00,00,00];
 
-tfb_min = [2034,08,14,00,00,00];
-tfb_max = [2034,08,15,00,00,00];
+tfb_min = [2034,01,05,00,00,00];
+tfb_max = [2034,01,05,00,00,00];
 
-t2_min  = [2035,09,21,00,00,00];
-t2_max  = [2035,09,22,00,00,00];
+t2_min  = [2036,08,01,00,00,00];
+t2_max  = [2036,08,01,00,00,00];
 
 % Compute the optimal delta V
-[DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt);
+[DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, vv_inf_i, deltaV_fb] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt);
 
 % Find Keplerian parameters of the orbits
 mjd2000_t1 = date2mjd2000(t1_opt);
@@ -76,3 +76,26 @@ plot3(rr_M(1,:),rr_M(2,:),rr_M(3,:),'o','LineWidth',1.5,'Color',h2.Color);
 plot3(rr_E(1,:),rr_E(2,:),rr_E(3,:),'o','LineWidth',1.5,'Color',h3.Color);
 legend('Asteroid','Mars','Earth','Departure','Fly-by','Arrival')
 title('Heliocentric trajectories')
+
+%% Unexpected PGA
+h_p = 1.3 * h_p;
+r_p = r_M + h_p;
+
+a_i   = - mu_M / norm(vv_inf_i)^2;
+e_i   = 1 + (r_p * norm(vv_inf_i)^2) / mu_M;
+p_i   = a_i * (1 - e_i^2);
+v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
+
+v_p_f = v_p_i + deltaV_fb;
+
+rr = [r_p 0 0]';
+vv = [0 v_p_f 0]';
+[a, e, i, OM, om, th] = car2kep(rr, vv, mu_M);
+
+figure()
+h = plotOrbit(a, e, i, OM, om, 0, pi, 0.01, mu_M);
+hold on
+plot3(0,0,0,'o','LineWidth',1.5)
+title('Orbit of the spacecraft around Mars')
+
+

@@ -1,4 +1,4 @@
-function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
+function [DeltaV_opt,t1_opt,tfb_opt,t2_opt] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
 % design a trajectory with flyby with the following steps:
 %   asteroid id_A --> planet id_P1 --> planet id_P2
 % 
@@ -20,6 +20,9 @@ function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, 
 %
 % OUTPUT:
 % DeltaV_opt  [1x1]       [km/s]  propellant cost
+% t1_opt      [1x6]               departure time    [yyyy mm dd hh mm ss]
+% tfb_opt     [1x6]               fly-by time       [yyyy mm dd hh mm ss]
+% t2_opt      [1x6]               arrival time      [yyyy mm dd hh mm ss]
 %
 % CALLED FUNCTIONS:
 %  date2mjd2000, ephAsteroids, uplanet, kep2car, lambertMR, mjd20002date,
@@ -32,6 +35,7 @@ function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, 
 %  Romas        Codrut-Fernando
 %
 % VERSIONS:
+% 14-12-26: added outputs and printed values
 % 11-12-26: added powered fly-by
 % 10-12-26: first version
     
@@ -59,6 +63,10 @@ function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, 
     t2_span = [t2_min : dt : t2_max];
     
     DeltaV_tot = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    deltaV_fb = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    delta_v1_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    delta_v2_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    r_p = NaN(length(t2_span), length(tfb_span), length(t1_span));
     
     for ii = 1 : length(t1_span)
     
@@ -116,16 +124,18 @@ function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, 
                 delta_v2 = vv_tP2 - vv_P2;
     
                 DeltaV_tot(kk, jj, ii) = norm(delta_v1) + norm(delta_v2);
+                delta_v1_opt(kk,jj,ii) = norm(delta_v1);
+                delta_v2_opt(kk,jj,ii) = norm(delta_v2);
 
                 if abs(norm(vv_inf_i) - norm(vv_inf_f)) >= tol   % powered fly-by
 
-                    deltaV_fb = powered_flyby(vv_inf_i, vv_inf_f, id_P1);
-                    if isnan(deltaV_fb)
+                    [deltaV_fb(kk,jj,ii),r_p(kk,jj,ii)] = powered_flyby(vv_inf_i, vv_inf_f, id_P1);
+                    if isnan(deltaV_fb(kk,jj,ii))
                         DeltaV_tot(kk, jj, ii) = NaN;   % infeasible fly-by
                         continue
                     end
 
-                    DeltaV_tot(kk, jj, ii) = DeltaV_tot(kk, jj, ii) + deltaV_fb;
+                    DeltaV_tot(kk, jj, ii) = DeltaV_tot(kk, jj, ii) + deltaV_fb(kk,jj,ii);
                 end
             end
         end
@@ -140,13 +150,22 @@ function DeltaV_opt = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, 
     [DeltaV_opt, idx] = min(DeltaV_tot(:), [], 'omitnan');
     [kk_opt, jj_opt, ii_opt] = ind2sub(size(DeltaV_tot), idx);
     
-    t1_opt  = mjd20002date( t1_span(ii_opt));
+    t1_opt  = mjd20002date(t1_span(ii_opt));
     tfb_opt = mjd20002date(tfb_span(jj_opt));
-    t2_opt  = mjd20002date( t2_span(kk_opt));
+    t2_opt  = mjd20002date(t2_span(kk_opt));
+    deltaV_fb = deltaV_fb(kk_opt,jj_opt,ii_opt);
+    delta_v1_opt = delta_v1_opt(kk_opt,jj_opt,ii_opt);
+    delta_v2_opt = delta_v2_opt(kk_opt,jj_opt,ii_opt);
+    r_p = r_p(kk_opt,jj_opt,ii_opt);
  
     % --- Display ---
-    fprintf('%-18s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Departure:', t1_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Fly-By:', tfb_opt);
-    fprintf('%-18s %04d-%02d-%02d %02d:%02d:%02d\n', 'Arrival:', t2_opt);
+    fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
+    fprintf('%-26s %.3f km/s\n', 'Departure Delta V:', delta_v1_opt);
+    fprintf('%-26s %.3f km/s\n', 'Powered manoeuvre Delta V:', deltaV_fb);
+    fprintf('%-26s %.3f km/s\n', 'Arrival Delta V:', delta_v2_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Departure:', t1_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Fly-By:', tfb_opt);
+    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02d\n', 'Arrival:', t2_opt);
+    fprintf('%-26s %.3f km\n', 'Pericentre:', r_p);
+
 end

@@ -64,7 +64,7 @@ t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
 t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
 dt = 2 ; % time step for local refining [days]
 
-[DeltaV_opt, delta_v1, delta_v2, t1_opt, tfb_opt, t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost( ...
+[DeltaV_opt, delta_v1, delta_v2, t1_opt, tfb_opt, t2_opt, h_p, vv_inf_initial, vv_inf_final, deltaV_fb] = mission_cost( ...
     id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
 
 % Find Keplerian parameters of the orbits
@@ -154,7 +154,7 @@ tspan = 0:100:tf;
 
 rr_sc = ss(end,1:3);
 
-distance = abs(rr_E - rr_sc')
+distance = abs(rr_E - rr_sc');
 
 figure()
 plot3(ss(:,1),ss(:,2),ss(:,3),'LineWidth',1.5);

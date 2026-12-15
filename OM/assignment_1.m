@@ -23,33 +23,49 @@ T_A = (2*pi * sqrt(kep_A(1)^3 / mu_S)) / (24*3600);
 T_M = (2*pi * sqrt(kep_M(1)^3 / mu_S)) / (24*3600);
 T_E = (2*pi * sqrt(kep_E(1)^3 / mu_S)) / (24*3600);
 
-T_AM = (T_A * T_M / abs(T_A - T_M))
-T_ME = (T_M * T_E / abs(T_M - T_E))
-T_EA = (T_E * T_A / abs(T_E - T_A))
-
-% it repeats itself after 3 years circa
+T_AM = (T_A * T_M / abs(T_A - T_M));
+T_ME = (T_M * T_E / abs(T_M - T_E));
+T_EA = (T_E * T_A / abs(T_E - T_A));
 
 %% Times of Flight
 
 % Hohmann transfer from asteroid to Mars to estimate time of fly-by
-a_t = kep_A(1)/2 + kep_M(1)/2;
-t_t = pi*sqrt(a_t^3/mu_S)           % 1.5 years circa
+a_t1 = 0.5 * (kep_A(1) + kep_M(1));
+T_H1 = (pi * sqrt(a_t1^3 / mu_S)) / 86400;
 
-% for Mars-Earth we assume 1 year as TOF
+% Hohmann transfer from Mars to Earth to estimate time of fly-by
+a_t2 = 0.5 * (kep_M(1) + kep_E(1));
+T_H2 = (pi * sqrt(a_t2^3 / mu_S)) / 86400;
 
-dt = 1;    % [days]
+ToF1_bounds = [0.15 * T_H1, 2.5 * T_H1];
+ToF2_bounds = [0.25 * T_H2, 2.5 * T_H2];
 
-t1_min  = [2031,04,28,00,00,00];
-t1_max  = [2031,04,28,00,00,00];
+mjd_start = date2mjd2000([2030, 01, 01, 00, 00, 00]);
+mjd_end   = date2mjd2000([2060, 01, 01, 00, 00, 00]);
 
-tfb_min = [2034,01,05,00,00,00];
-tfb_max = [2034,01,05,00,00,00];
+dt_dep = 25; % time step for departure (in how many days does it make a departure) [days]
+dt_grid = 30; % mission cost function time step [days]
 
-t2_min  = [2036,08,01,00,00,00];
-t2_max  = [2036,08,01,00,00,00];
+% Coarse scan over 2030-2060
+[t1_dates, dv_min, t1_best, tfb_best, t2_best] = scan_launch_windows( ...
+    id_A, id_M, id_E, mjd_start, mjd_end, ToF1_bounds, ToF2_bounds, dt_dep, dt_grid);
 
-% Compute the optimal delta V
-[DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, vv_inf_i, deltaV_fb] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt);
+% Local refinement (+/- 40 days, dt = 2 days), prints only the best case
+w = 40; % +- days for local refining
+t1_c = date2mjd2000(t1_best);
+tfb_c = date2mjd2000(tfb_best);
+t2_c = date2mjd2000(t2_best);
+
+t1_min = mjd20002date(t1_c  - w); % min t1 for local refining
+t1_max = mjd20002date(t1_c  + w); % max t1 for local refining
+tfb_min = mjd20002date(tfb_c - w); % min tfb for local refining
+tfb_max = mjd20002date(tfb_c + w); % max tfb for local refining
+t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
+t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
+dt = 2 ; % time step for local refining [days]
+
+[DeltaV_opt, t1_opt, tfb_opt, t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost( ...
+    id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
 
 % Find Keplerian parameters of the orbits
 mjd2000_t1 = date2mjd2000(t1_opt);
@@ -76,6 +92,20 @@ plot3(rr_M(1,:),rr_M(2,:),rr_M(3,:),'o','LineWidth',1.5,'Color',h2.Color);
 plot3(rr_E(1,:),rr_E(2,:),rr_E(3,:),'o','LineWidth',1.5,'Color',h3.Color);
 legend('Asteroid','Mars','Earth','Departure','Fly-by','Arrival')
 title('Heliocentric trajectories')
+
+%% Plot for scan window
+
+figure('Name', 'Launch Windows (2030-2060)')
+plot(t1_dates, dv_min, 'LineWidth', 1.2)
+hold on
+[dv_best, idx_best] = min(dv_min, [], 'omitnan');
+plot(t1_dates(idx_best), dv_best, 'ro', 'MarkerFaceColor', 'r', 'MarkerSize', 7)
+ylim([floor(dv_best) - 1, dv_best + 10])
+grid on
+xlabel('Departure Date')
+ylabel('min \Delta v_tot')
+title('Minimum mission \Delta v vs. Departure Date')
+legend('min \Delta v_tot', 'Optimal window')
 
 %% Unexpected PGA
 h_p = 1.3 * h_p;

@@ -64,7 +64,7 @@ t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
 t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
 dt = 2 ; % time step for local refining [days]
 
-[DeltaV_opt, t1_opt, tfb_opt, t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost( ...
+[DeltaV_opt, delta_v1, delta_v2, t1_opt, tfb_opt, t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost( ...
     id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
 
 % Find Keplerian parameters of the orbits
@@ -77,8 +77,16 @@ mjd2000_t2 = date2mjd2000(t2_opt);
 
 % Find cartesian parameters of departure, arrival, fly-by position
 [rr_A, ~] = kep2car(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), kep_A(6), mu_S);
-[rr_M, ~] = kep2car(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), kep_M(6), mu_S);
-[rr_E, ~] = kep2car(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), kep_E(6), mu_S);
+[rr_M, vv_M] = kep2car(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), kep_M(6), mu_S);
+[rr_E, vv_E] = kep2car(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), kep_E(6), mu_S);
+
+% Propagate trajectories
+ss_AM = [rr_A, vv_A + delta_v1];
+ss_ME = [rr_M, vv_M + vv_inf_f];
+tspan_AM = 0:100:(mjd2000_tfb-mjd2000_t1)*24*3600;
+tspan_ME = 0:100:(mjd2000_t2-mjd2000_tfb)*24*3600;
+[t, ss_AM, orb] = propagate_orbit(ss_AM, tspan_AM, mu_S);
+[t, ss_ME, orb] = propagate_orbit(ss_ME, tspan_ME, mu_S);
 
 %% Plot of trajectories
 
@@ -111,6 +119,7 @@ legend('min \Delta v_tot', 'Optimal window')
 h_p = 1.3 * h_p;
 r_p = r_M + h_p;
 
+vv_inf_i = squeeze(vv_inf_i);
 a_i   = - mu_M / norm(vv_inf_i)^2;
 e_i   = 1 + (r_p * norm(vv_inf_i)^2) / mu_M;
 p_i   = a_i * (1 - e_i^2);
@@ -118,14 +127,40 @@ v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
 
 v_p_f = v_p_i + deltaV_fb;
 
-rr = [r_p 0 0]';
-vv = [0 v_p_f 0]';
-[a, e, i, OM, om, th] = car2kep(rr, vv, mu_M);
+rr_p = [r_p 0 0]';
+vv_p = [0 v_p_f 0]';
+[a_f, e_f, i_f, OM_f, om_f, th_f] = car2kep(rr_p, vv_p, mu_M);
 
 figure()
-h = plotOrbit(a, e, i, OM, om, 0, pi, 0.01, mu_M);
+h = plotOrbit(a_f, e_f, i_f, OM_f, om_f, 0, pi, 0.01, mu_M);
 hold on
 plot3(0,0,0,'o','LineWidth',1.5)
 title('Orbit of the spacecraft around Mars')
 
 
+v_inf_f = sqrt(-mu_M/a_f);
+delta = 2 * asin(1/e_f);
+uu = cross(rr_p,vv_p) / norm(cross(rr_p,vv_p));
+
+vv_inf_f = Rodrigues(vv_inf_i,uu,delta);
+
+VV_f = vv_inf_f + vv_M;
+
+ss0 = [rr_M; VV_f];
+tf = (mjd2000_t2 - mjd2000_tfb)*(24*3600);
+tspan = 0:100:tf;
+
+[t, ss, orb] = propagate_orbit(ss0, tspan, mu_S);
+
+rr_sc = ss(end,1:3);
+
+distance = abs(rr_E - rr_sc')
+
+figure()
+plot3(ss(:,1),ss(:,2),ss(:,3),'LineWidth',1.5);
+hold on
+h1 = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
+h2 = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
+h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
+plot3(ss_AM(:,1),ss_AM(:,2),ss_AM(:,3),'LineWidth',1.5);
+plot3(ss_ME(:,1),ss_ME(:,2),ss_ME(:,3),'LineWidth',1.5);

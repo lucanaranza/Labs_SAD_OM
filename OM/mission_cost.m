@@ -1,4 +1,4 @@
-function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
+function [DeltaV_opt,delta_v1,delta_v2,t1_opt,tfb_opt,t2_opt, h_p, vv_inf_initial, vv_inf_final, deltaV_fb] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max,t2_min, t2_max, dt)
 % design a trajectory with flyby with the following steps:
 %   asteroid id_A --> planet id_P1 --> planet id_P2
 % 
@@ -65,9 +65,12 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_c
     DeltaV_tot = NaN(length(t2_span), length(tfb_span), length(t1_span));
     deltaV_fb = NaN(length(t2_span), length(tfb_span), length(t1_span));
     delta_v1_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    delta_v1 = NaN(length(t2_span), length(tfb_span), length(t1_span),3);
     delta_v2_opt = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    delta_v2 = NaN(length(t2_span), length(tfb_span), length(t1_span),3);
     h_p = NaN(length(t2_span), length(tfb_span), length(t1_span));
-    v_inf_i = NaN(length(t2_span), length(tfb_span), length(t1_span));
+    vv_inf_initial = NaN(length(t2_span), length(tfb_span), length(t1_span),3);
+    vv_inf_final = NaN(length(t2_span), length(tfb_span), length(t1_span),3);
     
     for ii = 1 : length(t1_span)
     
@@ -109,9 +112,9 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_c
                     continue
                 end
     
-                delta_v1 = vv_tA - vv_A;    
+                delta_v1(kk,jj,ii,:) = vv_tA - vv_A;    
                 vv_inf_i = vv_tP1_i - vv_P1;
-                v_inf_i(kk, jj, ii) = norm(vv_inf_i);
+                vv_inf_initial(kk, jj, ii,:) = vv_inf_i;
     
                 [~, ~, ~, ERROR, vv_tP1_f, vv_tP2, ~, ~] = lambertMR(rr_P1, rr_P2, ...
                     delta_t2, mu_S, orbitType, Nrev, Ncase, optionsLMR);
@@ -122,7 +125,8 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_c
                     continue
                 end
     
-                vv_inf_f = vv_tP1_f - vv_P1;    
+                vv_inf_f = vv_tP1_f - vv_P1;
+                vv_inf_final(kk, jj, ii,:) = vv_inf_f;
                 delta_v2 = vv_tP2 - vv_P2;
     
                 DeltaV_tot(kk, jj, ii) = norm(delta_v1) + norm(delta_v2);
@@ -157,9 +161,12 @@ function [DeltaV_opt,t1_opt,tfb_opt,t2_opt, h_p, v_inf_i, deltaV_fb] = mission_c
     t2_opt  = mjd20002date(t2_span(kk_opt));
     deltaV_fb = deltaV_fb(kk_opt,jj_opt,ii_opt);
     delta_v1_opt = delta_v1_opt(kk_opt,jj_opt,ii_opt);
+    delta_v1 = delta_v1(kk_opt,jj_opt,ii_opt,:);
     delta_v2_opt = delta_v2_opt(kk_opt,jj_opt,ii_opt);
+    delta_v2 = delta_v2(kk_opt,jj_opt,ii_opt,:);
     h_p = h_p(kk_opt,jj_opt,ii_opt);
-    v_inf_i = v_inf_i(kk_opt,jj_opt,ii_opt,:);
+    vv_inf_initial = vv_inf_initial(kk_opt,jj_opt,ii_opt,:);
+    vv_inf_final = vv_inf_final(kk_opt,jj_opt,ii_opt,:);
  
     % --- Display ---
     fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);

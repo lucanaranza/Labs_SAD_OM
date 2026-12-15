@@ -3,7 +3,7 @@ function [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, Re, drag)
 % numerical propagation of J2 + atmospheric drag - perturbed orbit
 %
 % PROTOTYPE:
-%  [t, Y, orb] = propagate_orbit(ss0, tspan, mu_E, J2, drag, Re)
+%  [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, drag, Re)
 %
 % INPUT:
 %   ss0   [6x1] or [1x6]    initial state               [km, km/s]

@@ -65,7 +65,6 @@ t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
 t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
 dt = 2 ; % time step for local refining [days]
 
-<<<<<<< HEAD
 [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
 delta_v1    = DELTAV(1, :)';
 deltaV_fb   = DELTAV(2, :)';
@@ -76,10 +75,6 @@ t2_opt      = DELTAT(3, :)';
 vv_inf_i    = VV_INF(1, :)';
 vv_inf_f    = VV_INF(2, :)';
 
-=======
-[DeltaV_opt, delta_v1, delta_v2, t1_opt, tfb_opt, t2_opt, h_p, vv_inf_initial, vv_inf_final, deltaV_fb] = mission_cost( ...
-    id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
->>>>>>> 068c522edd4e6dc7a0552cb1e8fbb38b226cedf4
 
 % Find Keplerian parameters of the orbits
 mjd2000_t1 = date2mjd2000(t1_opt);
@@ -182,3 +177,4 @@ h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, m
 plot3(ss_AM(:,1),ss_AM(:,2),ss_AM(:,3),'LineWidth',1.5);
 plot3(ss_ME(:,1),ss_ME(:,2),ss_ME(:,3),'LineWidth',1.5);
 legend('failed PGA', 'asteroid', 'mars', 'earth', 'first arc', 'second arc')
+

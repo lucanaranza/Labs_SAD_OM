@@ -99,6 +99,7 @@ function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, i
                 if delta_t2 <= 0
                     continue
                 end
+<<<<<<< HEAD
 
                 [kep_P2, ~]    = uplanet(t_P2, id_P2);
                 [rr_P2, vv_P2] = kep2car(kep_P2(1), kep_P2(2), kep_P2(3), kep_P2(4), kep_P2(5), kep_P2(6), mu_S);
@@ -109,6 +110,40 @@ function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, i
                 if ERROR ~= 0
                     continue
                 end
+=======
+    
+                [~, ~, ~, ERROR, vv_tA, vv_tP1_i, ~, ~] = lambertMR(rr_A, rr_P1, ...
+                    delta_t1, mu_S, orbitType, Nrev, Ncase, optionsLMR);
+                vv_tA    = vv_tA';
+                vv_tP1_i = vv_tP1_i';
+    
+                if ERROR ~= 0
+                    continue
+                end
+    
+                dv1_vec = vv_tA - vv_A;
+                delta_v1(kk, jj, ii, :) = dv1_vec;
+                vv_inf_i = vv_tP1_i - vv_P1;
+                vv_inf_initial(kk, jj, ii, :) = vv_inf_i;
+
+                [~, ~, ~, ERROR, vv_tP1_f, vv_tP2, ~, ~] = lambertMR(rr_P1, rr_P2, ...
+                    delta_t2, mu_S, orbitType, Nrev, Ncase, optionsLMR);
+                vv_tP1_f = vv_tP1_f';
+                vv_tP2   = vv_tP2';
+
+                if ERROR ~= 0
+                    continue
+                end
+
+                vv_inf_f = vv_tP1_f - vv_P1;
+                vv_inf_final(kk, jj, ii, :) = vv_inf_f;
+                dv2_vec = vv_tP2 - vv_P2;
+                delta_v2(kk, jj, ii, :) = dv2_vec;
+
+                DeltaV_tot(kk, jj, ii)   = norm(dv1_vec) + norm(dv2_vec);
+                delta_v1_opt(kk, jj, ii) = norm(dv1_vec);
+                delta_v2_opt(kk, jj, ii) = norm(dv2_vec);
+>>>>>>> 068c522edd4e6dc7a0552cb1e8fbb38b226cedf4
 
                 vv_inf_f = vv_tP1_f(:) - vv_P1(:); 
                 dv2  = vv_tP2(:) - vv_P2(:);     % arrival deltaV
@@ -130,6 +165,7 @@ function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, i
             end
         end
     end
+<<<<<<< HEAD
 
     if isinf(DeltaV_opt)
         DeltaV_opt = NaN;
@@ -137,6 +173,24 @@ function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, i
         return
     end
 
+=======
+    
+    [DeltaV_opt, idx] = min(DeltaV_tot(:), [], 'omitnan');
+    [kk_opt, jj_opt, ii_opt] = ind2sub(size(DeltaV_tot), idx);
+    
+    t1_opt  = mjd20002date(t1_span(ii_opt));
+    tfb_opt = mjd20002date(tfb_span(jj_opt));
+    t2_opt  = mjd20002date(t2_span(kk_opt));
+    deltaV_fb = deltaV_fb(kk_opt,jj_opt,ii_opt);
+    delta_v1_opt = delta_v1_opt(kk_opt,jj_opt,ii_opt);
+    delta_v1 = squeeze(delta_v1(kk_opt,jj_opt,ii_opt,:));
+    delta_v2_opt = delta_v2_opt(kk_opt,jj_opt,ii_opt);
+    delta_v2 = squeeze(delta_v2(kk_opt,jj_opt,ii_opt,:));
+    h_p = h_p(kk_opt,jj_opt,ii_opt);
+    vv_inf_initial = squeeze(vv_inf_initial(kk_opt,jj_opt,ii_opt,:));
+    vv_inf_final = squeeze(vv_inf_final(kk_opt,jj_opt,ii_opt,:));
+ 
+>>>>>>> 068c522edd4e6dc7a0552cb1e8fbb38b226cedf4
     % --- Display ---
     fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
     fprintf('%-26s %.3f km/s\n', 'Departure Delta V:', norm(DELTAV(1, :)));

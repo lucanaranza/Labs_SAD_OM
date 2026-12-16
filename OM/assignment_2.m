@@ -22,7 +22,12 @@ drag.cD = 2.1; % [-]
 drag.A_M = 0.00125; % [m^2/kg]
 
 T = 2*pi*sqrt(a^3/mu_E); % [s] 
-tspan = linspace(0, 100*T, 10000); % [s]
+
+%time span for groundTrack plots
+tspan = linspace(0, 12*T, 20000); % 12 orbits [s]
+
+%time span for elements propagation
+tspan_prop = linspace(0, 180 * 86400, 30000); % 180 days [s]
 options = odeset('RelTol', 1e-13, 'AbsTol', 1e-14);
 
 theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg] 
@@ -30,43 +35,38 @@ theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg]
 [rr0, vv0] = kep2car(a, e, i, OM, om, th, mu_E);
 ss0 = [rr0; vv0];
 
-%% Ground track of the nominal case
+%% Ground tracks
+% Ground track of the nominal case
 
 J2 = 0;
 
 [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
 
-% Plot
-figure('Name','Ground track')
-image([-180,180],[90,-90],imread("EarthTexture.jpg"))
-hold on
-plot(lon,lat,'LineStyle','none','Marker','.')
-plot(lon(1),lat(1),'Marker','o','LineWidth',3)
-plot(lon(end),lat(end),'Marker','Square','LineWidth',3)
-axis xy
-grid on
-xlabel('Longitude [deg]')
-ylabel('Latitude [deg]')
-legend('Groundtrack','Start','End')
 
-%% Ground track of the perturbed case
+% Ground track of the perturbed case
 
 J2 = astroConstants(33);
 
 [alpha_p, delta_p, lon_p, lat_p] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re, drag);
 
-% Plot
-figure('Name','Ground track in perturbed case')
-image([-180,180],[90,-90],imread("EarthTexture.jpg"))
+%% Plots for ground tracks
+
+figure('Name', 'Ground Track Comparison', 'Color', 'w')
+image([-180, 180], [90, -90], imread("EarthTexture.jpg"))
 hold on
-plot(lon_p,lat_p,'LineStyle','none','Marker','.')
-plot(lon_p(1),lat_p(1),'Marker','o','LineWidth',3)
-plot(lon_p(end),lat_p(end),'Marker','Square','LineWidth',3)
-axis xy
-grid on
-xlabel('Longitude [deg]')
-ylabel('Latitude [deg]')
-legend('Groundtrack perturbed case','Start','End')
+
+h1 = plot(lon, lat, '.', 'Color', '#EDB120', 'MarkerSize', 6);
+h2 = plot(lon_p, lat_p, '.', 'Color', 'r', 'MarkerSize', 6);
+h3 = plot(lon(1), lat(1), 'mo', 'MarkerSize', 8, 'LineWidth', 2);
+h4 = plot(lon(end), lat(end), 's',  'Color', '#EDB120', 'MarkerSize', 8, 'LineWidth', 2);
+h5 = plot(lon_p(end), lat_p(end), 'rs', 'MarkerSize', 8, 'LineWidth', 2);
+
+axis xy; grid on
+xlabel('Longitude [deg]'); ylabel('Latitude [deg]')
+title('Ground Track: Unperturbed vs. Perturbed (12 Orbits)')
+legend([h1 h2 h3 h4 h5], ...
+    {'Unperturbed', 'Perturbed (J_2 + Drag)', 'Start', 'End (Unperturbed)', 'End (Perturbed)'}, ...
+    'Location', 'northeast')
 
 %% Differences in max/min altitude at end of simulation for both cases
 [~, ss_unp] = propagate_orbit(ss0, tspan, mu_E);
@@ -82,18 +82,26 @@ fprintf('Perturbed -> h_min: %.2f km | h_max: %.2f km\n', min(h_p(mask)), max(h_
 
 %% Propagation for both ode_2bp and ode_gauss
 % Propagating ode_2bp 
+
 tic;
-[t_c, ss_c] = ode113(@(t, ss) ode_2bp(t, ss, mu_E, J2, Re, drag), tspan, ss0, options);
+[t_c, ss_c] = ode113(@(t, ss) ode_2bp(t, ss, mu_E, J2, Re, drag), tspan_prop, ss0, options);
 t_car_runs = toc;
 
 % Propagating ode_gauss 
 tic;
-[t_g, kep_g] = ode113(@(t, kep) ode_gauss(t, kep, mu_E, J2, Re, drag), tspan, kep0, options);
+[t_g, kep_g] = ode113(@(t, kep) ode_gauss(t, kep, mu_E, J2, Re, drag), tspan_prop, kep0, options);
 t_gauss_runs = toc;
+
+fprintf('Computation time: Cartesian: %.3f s | Gauss: %.3f s\n', t_car_runs, t_gauss_runs);
+% with ode113 Cartesian 2x faster than Gauss with 15s total
+% with ode45 Gauss 2x faster than Cartesian but 44s total
+
+%fprintf('Cartesian: %d steps, %d fevals\n', ss_c.stats.nsteps, ss_c.stats.nfevals);
+%fprintf('Gauss: %d steps, %d fevals\n', kep_g.stats.nsteps, kep_g.stats.nfevals);
 
 %% Relative Error Comparison (Cartesian vs. Gauss)
 % Convert the Cartesian trajectory to Keplerian elements
-N = length(tspan);
+N = length(tspan_prop);
 kep_c = zeros(N, 6);
 
 for k = 1:N
@@ -113,18 +121,40 @@ err_OM = abs(kep_c(:,4) - kep_g(:,4)) / (2*pi);
 err_om = abs(kep_c(:,5) - kep_g(:,5)) / (2*pi);
 err_th = abs(kep_c(:,6) - kep_g(:,6)) / (2*pi);
 
-% Plot relative errors on a log scale (and skip t = 0)
-t_orb = tspan / T;
-idx   = 2:length(tspan);
+%% History of Keplerian Elements 
+t_days = tspan_prop / 86400;
 
-figure('Color', 'w', 'Position', [100 100 850 480]);
+% Prepare data: [km, -, deg, deg, deg, deg]
+Y_c = [kep_c(:,1:2), rad2deg(kep_c(:,3:6))];
+Y_g = [kep_g(:,1:2), rad2deg(kep_g(:,3:6))];
+ylabels = {'a [km]', 'e [-]', 'i [deg]', '\Omega [deg]', '\omega [deg]', '\theta [deg]'};
+
+figure('Name', 'Keplerian Elements History', 'Color', 'w')
+tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact')
+
+for k = 1:6
+    nexttile
+    plot(t_days, Y_c(:,k), 'LineWidth', 1.2); hold on
+    plot(t_days, Y_g(:,k), '--', 'LineWidth', 1.0)
+    grid on
+    xlabel('Time [days]')
+    ylabel(ylabels{k})
+    if k == 1, legend('Cartesian', 'Gauss', 'Location', 'northeast'); end
+end
+sgtitle('Evolution of Keplerian Elements (J_2 + Atmospheric Drag)')
+
+%% Plots
+% Plot relative errors on a log scale (and skip t = 0)
+t_orb = tspan_prop / T;
+idx = 2:length(tspan_prop);
+
+figure(3)
 semilogy(t_orb(idx), err_a(idx),  'LineWidth', 1.2); hold on;
 semilogy(t_orb(idx), err_e(idx),  'LineWidth', 1.2);
 semilogy(t_orb(idx), err_i(idx),  'LineWidth', 1.2);
 semilogy(t_orb(idx), err_OM(idx), 'LineWidth', 1.2);
 semilogy(t_orb(idx), err_om(idx), 'LineWidth', 1.2);
 semilogy(t_orb(idx), err_th(idx), 'LineWidth', 1.2);
-
 grid on;
 xlabel('Time [orbits]');
 ylabel('Relative Error [-]');
@@ -141,3 +171,30 @@ legend({ ...
 
 xlim([0, t_orb(end)]);
 ylim([1e-15, 1e-7])
+
+%% 2D Orbit Decay
+opt_decay = odeset('RelTol', 1e-12, 'AbsTol', 1e-13);
+tspan_decay = linspace(0, 3.8*365.25*86400, 500);
+[t_d, ss_d] = ode113(@(t, ss) ode_2bp(t, ss, mu_E, J2, Re, drag), tspan_decay, ss0, opt_decay);
+
+% 6 snapshots from t = 0 to re-entry
+idx = round(linspace(1, length(t_d), 6));
+th_v = linspace(0, 2*pi, 300);
+col = parula(length(idx) + 1); % +1 skips pale yellow on white background
+
+figure('Name', '2D Orbit Decay', 'Color', 'w')
+fill(Re*cos(th_v), Re*sin(th_v), [0.3 0.55 0.85], 'EdgeColor', 'k', 'DisplayName', 'Earth')
+hold on
+
+for j = 1:length(idx)
+    k = idx(j);
+    [ak, ek] = car2kep(ss_d(k, 1:3)', ss_d(k, 4:6)', mu_E);
+    r = ak * (1 - ek^2) ./ (1 + ek * cos(th_v));
+    plot(r .* cos(th_v), r .* sin(th_v), 'Color', col(j, :), 'LineWidth', 1.4, ...
+        'DisplayName', sprintf('t = %.2f yr', t_d(k) / (365.25 * 86400)))
+end
+
+axis equal; grid on
+xlabel('Perifocal x [km]'); ylabel('Perifocal y [km]')
+title('Orbital Decay (J_2 + Drag)')
+legend('Location', 'northeastoutside')

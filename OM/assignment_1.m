@@ -134,8 +134,6 @@ e_i   = 1 + (r_p * norm(vv_inf_i)^2) / mu_M;
 p_i   = a_i * (1 - e_i^2);
 v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
 
-v_p_f = v_p_i + deltaV_fb;
-
 rr_p = [r_p 0 0]';
 
 

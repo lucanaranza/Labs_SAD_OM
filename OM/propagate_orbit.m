@@ -16,7 +16,7 @@ function [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, Re, drag)
 %
 % OUTPUT:
 %   t     [nx1]             time step vector            [s]
-%   ss    [6x1]             state matrix [x, y, z, vx, vy, vz]
+%   ss    [6xn]             state matrix [x, y, z, vx, vy, vz]
 %   orb   [struct]          struct with orbital parameters (h, e, eps, vr, vt, q)
 %
 % CONTRIBUTORS:

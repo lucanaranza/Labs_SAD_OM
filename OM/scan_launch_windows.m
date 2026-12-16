@@ -31,11 +31,11 @@ for ii = 1:n
 
     try
         % evalc silences mission_cost prints during the scan
-        [~, dv_i, ~, tfb_i, t2_i] = evalc( ...
-            'mission_cost(id_A, id_P1, id_P2, t1_d, t1_d, tfb_lo, tfb_hi, t2_lo, t2_hi, dt_grid)');
-        dv_min(ii)    = dv_i;
-        tfb_mat(ii,:) = tfb_i;
-        t2_mat(ii,:)  = t2_i;
+        [~, dv_i, ~, DELTAT] = evalc( ...
+            'mission_cost(id_A, id_P1, id_P2, t1_d, t1_d, tfb_lo, tfb_hi, t2_lo, t2_hi, dt_grid)');dv_min(ii)    = dv_i;
+        dv_min(ii) = squeeze(dv_i);
+        tfb_mat(ii,:) = DELTAT(2, :);
+        t2_mat(ii,:)  = DELTAT(3, :);
     catch
         % No feasible trajectory found for this departure epoch
         dv_min(ii) = NaN;

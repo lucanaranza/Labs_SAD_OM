@@ -1,6 +1,7 @@
 clear
 clc
 
+
 % Data
 mu_S = astroConstants(4);
 mu_M = astroConstants(14);
@@ -14,7 +15,7 @@ id_A = 539555;   % asteroid @ ephAsteroids
 id_M = 4;        % Mars  @ uplanet    
 id_E = 3;        % Earth @ uplanet
 
-[kep_A, mass_A, M_A] = ephAsteroids(mjd2000_i, id_A);
+[kep_A, ~, ~] = ephAsteroids(mjd2000_i, id_A);
 [kep_M, ~] = uplanet (mjd2000_M, id_M);
 [kep_E, ~] = uplanet (mjd2000_f, id_E);
 
@@ -64,8 +65,16 @@ t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
 t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
 dt = 2 ; % time step for local refining [days]
 
-[DeltaV_opt, delta_v1, delta_v2, t1_opt, tfb_opt, t2_opt, h_p, v_inf_i, deltaV_fb] = mission_cost( ...
-    id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
+[DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
+delta_v1    = DELTAV(1, :)';
+deltaV_fb   = DELTAV(2, :)';
+delta_v2    = DELTAV(3, :)';
+t1_opt      = DELTAT(1, :)';
+tfb_opt     = DELTAT(2, :)';
+t2_opt      = DELTAT(3, :)';
+vv_inf_i    = VV_INF(1, :)';
+vv_inf_f    = VV_INF(2, :)';
+
 
 % Find Keplerian parameters of the orbits
 mjd2000_t1 = date2mjd2000(t1_opt);
@@ -76,13 +85,13 @@ mjd2000_t2 = date2mjd2000(t2_opt);
 [kep_E, ~] = uplanet(mjd2000_t2, id_E);
 
 % Find cartesian parameters of departure, arrival, fly-by position
-[rr_A, ~] = kep2car(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), kep_A(6), mu_S);
+[rr_A, vv_A] = kep2car(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), kep_A(6), mu_S);
 [rr_M, vv_M] = kep2car(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), kep_M(6), mu_S);
 [rr_E, vv_E] = kep2car(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), kep_E(6), mu_S);
 
 % Propagate trajectories
-ss_AM = [rr_A, vv_A + delta_v1];
-ss_ME = [rr_M, vv_M + vv_inf_f];
+ss_AM = [rr_A; vv_A + delta_v1];
+ss_ME = [rr_M; vv_M + vv_inf_f];
 tspan_AM = 0:100:(mjd2000_tfb-mjd2000_t1)*24*3600;
 tspan_ME = 0:100:(mjd2000_t2-mjd2000_tfb)*24*3600;
 [t, ss_AM, orb] = propagate_orbit(ss_AM, tspan_AM, mu_S);
@@ -128,21 +137,22 @@ v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
 v_p_f = v_p_i + deltaV_fb;
 
 rr_p = [r_p 0 0]';
-vv_p = [0 v_p_f 0]';
-[a_f, e_f, i_f, OM_f, om_f, th_f] = car2kep(rr_p, vv_p, mu_M);
-
-figure()
-h = plotOrbit(a_f, e_f, i_f, OM_f, om_f, 0, pi, 0.01, mu_M);
-hold on
-plot3(0,0,0,'o','LineWidth',1.5)
-title('Orbit of the spacecraft around Mars')
 
 
-v_inf_f = sqrt(-mu_M/a_f);
-delta = 2 * asin(1/e_f);
-uu = cross(rr_p,vv_p) / norm(cross(rr_p,vv_p));
+dv = sign(norm(vv_inf_f) - norm(vv_inf_i)) * norm(deltaV_fb);
+v_p_f = v_p_i + dv;
 
-vv_inf_f = Rodrigues(vv_inf_i,uu,delta);
+a_f = 1 / (2/r_p - v_p_f^2/mu_M);
+e_f = 1 - r_p/a_f;
+v_inf_f = sqrt(-mu_M / a_f);
+
+delta_i = asin(1/e_i);
+delta_f = asin(1/e_f);
+delta   = delta_i + delta_f;                  % total turn angle
+
+uu = cross(vv_inf_i, vv_inf_f) / norm(cross(vv_inf_i, vv_inf_f));      
+
+vv_inf_f = v_inf_f * Rodrigues(vv_inf_i/norm(vv_inf_i), uu, delta);
 
 VV_f = vv_inf_f + vv_M;
 
@@ -156,11 +166,14 @@ rr_sc = ss(end,1:3);
 
 distance = abs(rr_E - rr_sc')
 
+%%
+
 figure()
-plot3(ss(:,1),ss(:,2),ss(:,3),'LineWidth',1.5);
+plot3(ss(:,1),ss(:,2),ss(:,3),'--','LineWidth',1.5);
 hold on
 h1 = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
 h2 = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
 h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
 plot3(ss_AM(:,1),ss_AM(:,2),ss_AM(:,3),'LineWidth',1.5);
 plot3(ss_ME(:,1),ss_ME(:,2),ss_ME(:,3),'LineWidth',1.5);
+legend('failed PGA', 'asteroid', 'mars', 'earth', 'first arc', 'second arc')

@@ -1,6 +1,9 @@
 clear
 clc
 
+% automatically add MATLAB functions to the path
+scriptDir = fileparts(mfilename('fullpath'));
+addpath(fullfile(scriptDir, 'MATLAB functions'));
 
 % Data
 mu_S = astroConstants(4);
@@ -65,6 +68,8 @@ t2_min = mjd20002date(t2_c  - w); % min t2 for local refining
 t2_max = mjd20002date(t2_c  + w); % max t2 for local refining
 dt = 2 ; % time step for local refining [days]
 
+%% --- NOMINAL TRAJECTORY ---
+
 [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_M, id_E, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt);
 delta_v1    = DELTAV(1, :)';
 deltaV_fb   = DELTAV(2, :)';
@@ -77,10 +82,10 @@ vv_inf_f    = VV_INF(2, :)';
 
 
 % Find Keplerian parameters of the orbits
-mjd2000_t1 = date2mjd2000(t1_opt);
+mjd2000_t1  = date2mjd2000(t1_opt);
 mjd2000_tfb = date2mjd2000(tfb_opt);
-mjd2000_t2 = date2mjd2000(t2_opt);
-[kep_A, mass_A, M_A] = ephAsteroids(mjd2000_t1, id_A);
+mjd2000_t2  = date2mjd2000(t2_opt);
+[kep_A, ~, ~] = ephAsteroids(mjd2000_t1, id_A);
 [kep_M, ~] = uplanet(mjd2000_tfb, id_M);
 [kep_E, ~] = uplanet(mjd2000_t2, id_E);
 
@@ -90,25 +95,63 @@ mjd2000_t2 = date2mjd2000(t2_opt);
 [rr_E, vv_E] = kep2car(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), kep_E(6), mu_S);
 
 % Propagate trajectories
-ss_AM = [rr_A; vv_A + delta_v1];
-ss_ME = [rr_M; vv_M + vv_inf_f];
-tspan_AM = 0:100:(mjd2000_tfb-mjd2000_t1)*24*3600;
-tspan_ME = 0:100:(mjd2000_t2-mjd2000_tfb)*24*3600;
-[t, ss_AM, orb] = propagate_orbit(ss_AM, tspan_AM, mu_S);
-[t, ss_ME, orb] = propagate_orbit(ss_ME, tspan_ME, mu_S);
+ss_AM0 = [rr_A; vv_A + delta_v1]';
+ss_ME0 = [rr_M; vv_M + vv_inf_f]';
+tspan_AM = 0 : 100 : (mjd2000_tfb - mjd2000_t1 )*24*3600;
+tspan_ME = 0 : 100 : (mjd2000_t2  - mjd2000_tfb)*24*3600;
+[~, ss_AM, ~] = propagate_orbit(ss_AM0, tspan_AM, mu_S);
+[~, ss_ME, ~] = propagate_orbit(ss_ME0, tspan_ME, mu_S);
+ss_AM = ss_AM';
+ss_ME = ss_ME';
 
-%% Plot of trajectories
+%% Plots
+% Plot of nominal trajectories
 
-figure('Name','Heliocentric trajectories')
-h1 = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
+figure('Name', 'Heliocentric trajectories')
+h1 = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.01, mu_S);
 hold on
-h2 = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
-h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
-plot3(rr_A(1,1),rr_A(2,1),rr_A(3,1),'o','LineWidth',1.5,'Color',h1.Color);
-plot3(rr_M(1,:),rr_M(2,:),rr_M(3,:),'o','LineWidth',1.5,'Color',h2.Color);
-plot3(rr_E(1,:),rr_E(2,:),rr_E(3,:),'o','LineWidth',1.5,'Color',h3.Color);
-legend('Asteroid','Mars','Earth','Departure','Fly-by','Arrival')
+h2 = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.01, mu_S);
+h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.01, mu_S);
+plot3(rr_A(1, 1), rr_A(2, 1), rr_A(3, 1), 'o', 'LineWidth', 1.5, 'Color', h1.Color);
+plot3(rr_M(1, :), rr_M(2, :), rr_M(3, :), 'o', 'LineWidth', 1.5, 'Color', h2.Color);
+plot3(rr_E(1, :), rr_E(2, :), rr_E(3, :), 'o', 'LineWidth', 1.5, 'Color', h3.Color);
+plot3(0, 0, 0, '*', 'MarkerSize', 12, 'Color', 'y')
+plot3(ss_AM(1, :), ss_AM(2, :), ss_AM(3, :), '--', 'LineWidth', 1.5);
+plot3(ss_ME(1, :), ss_ME(2, :), ss_ME(3, :), '--', 'LineWidth', 1.5);
+legend('Asteroid','Mars','Earth','Departure','Fly-by','Arrival', 'Sun', 'T1', 'T2')
 title('Heliocentric trajectories')
+
+% plot of the hyperbola
+r_p   = r_M + h_p;
+rr_p  = [r_p 0 0]';
+
+a_i   = - mu_M / norm(vv_inf_i)^2;
+e_i   = 1 + (r_p * norm(vv_inf_i)^2) / mu_M;
+p_i   = a_i * (1 - e_i^2);
+v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
+a_f   = - mu_M / norm(vv_inf_f)^2;
+e_f   = 1 + (r_p * norm(vv_inf_f)^2) / mu_M;
+p_f   = a_f * (1 - e_f^2);
+v_p_f = sqrt(mu_M / p_f) * (1 + e_f);
+
+ss0_i = [rr_p; [0, v_p_i, 0]'];
+ss0_f = [rr_p; [0, v_p_f, 0]'];
+tspan_i = 0 : -1 : -3600;
+tspan_f = 0 : 3600;     % just for test, to be changed with real time inside the SOI <
+
+[~, ss_i, ~] = propagate_orbit(ss0_i, tspan_i, mu_M);
+[~, ss_f, ~] = propagate_orbit(ss0_f, tspan_f, mu_M);
+ss_i = ss_i';
+ss_f = ss_f';
+
+figure('Name', 'Nominal Fly-By')
+plot3(rr_p(1), rr_p(2), rr_p(3), 'o')
+hold on
+grid on
+plot3(0, 0, 0, 'r.', 'MarkerSize', 30)
+plot3(ss_f(1, :), ss_f(2, :), ss_f(3, :), 'LineWidth', 1.5)
+plot3(ss_i(1, :), ss_i(2, :), ss_i(3, :), 'LineWidth', 1.5)
+
 
 %% Plot for scan window
 
@@ -124,7 +167,7 @@ ylabel('min \Delta v_tot')
 title('Minimum mission \Delta v vs. Departure Date')
 legend('min \Delta v_tot', 'Optimal window')
 
-%% Unexpected PGA
+%% --- Unexpected PGA ---
 h_p = 1.3 * h_p;
 r_p = r_M + h_p;
 
@@ -135,7 +178,6 @@ p_i   = a_i * (1 - e_i^2);
 v_p_i = sqrt(mu_M / p_i) * (1 + e_i);
 
 rr_p = [r_p 0 0]';
-
 
 dv = sign(norm(vv_inf_f) - norm(vv_inf_i)) * norm(deltaV_fb);
 v_p_f = v_p_i + dv;
@@ -154,6 +196,29 @@ vv_inf_f = v_inf_f * Rodrigues(vv_inf_i/norm(vv_inf_i), uu, delta);
 
 VV_f = vv_inf_f + vv_M;
 
+%% Plots of the off-nominal case
+
+% Plot of the hyperbola
+ss0_i = [rr_p; [0, v_p_i, 0]'];
+ss0_f = [rr_p; [0, v_p_f, 0]'];
+tspan_i = 0 : -1 : -3600;
+tspan_f = 0 : 3600;     % just for test, to be changed with real time inside the SOI <
+
+[~, ss_i, ~] = propagate_orbit(ss0_i, tspan_i, mu_M);
+[~, ss_f, ~] = propagate_orbit(ss0_f, tspan_f, mu_M);
+ss_i = ss_i';
+ss_f = ss_f';
+
+figure('Name', 'Failed Fly-By')
+plot3(rr_p(1), rr_p(2), rr_p(3), 'o')
+hold on
+grid on
+plot3(0, 0, 0, 'r.', 'MarkerSize', 30)
+plot3(ss_f(1, :), ss_f(2, :), ss_f(3, :), 'LineWidth', 1.5)
+plot3(ss_i(1, :), ss_i(2, :), ss_i(3, :), 'LineWidth', 1.5)
+
+
+% Plot of the interplanetary trajectory
 ss0 = [rr_M; VV_f];
 tf = (mjd2000_t2 - mjd2000_tfb)*(24*3600);
 tspan = 0:100:tf;

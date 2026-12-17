@@ -6,7 +6,7 @@ function [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, Re, drag)
 %  [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, drag, Re)
 %
 % INPUT:
-%   ss0   [6x1] or [1x6]    initial state               [km, km/s]
+%   ss0   [1x6]             initial state               [km, km/s]
 %   tspan [nx1]             time vector for integration [s]
 %   mu_E  [1x1]             gravitational parameter     [km^3/s^2]
 %   drag  [3x1]             atmospheric drag            [km/s^2]
@@ -16,7 +16,7 @@ function [t, ss, orb] = propagate_orbit(ss0, tspan, mu_E, J2, Re, drag)
 %
 % OUTPUT:
 %   t     [nx1]             time step vector            [s]
-%   ss    [6xn]             state matrix [x, y, z, vx, vy, vz]
+%   ss    [nx6]             state matrix [x, y, z, vx, vy, vz]
 %   orb   [struct]          struct with orbital parameters (h, e, eps, vr, vt, q)
 %
 % CONTRIBUTORS:

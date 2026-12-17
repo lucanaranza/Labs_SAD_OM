@@ -237,7 +237,7 @@ hold on
 h1 = plotOrbit(kep_A(1), kep_A(2), kep_A(3), kep_A(4), kep_A(5), 0, 2*pi, 0.1, mu_S);
 h2 = plotOrbit(kep_M(1), kep_M(2), kep_M(3), kep_M(4), kep_M(5), 0, 2*pi, 0.1, mu_S);
 h3 = plotOrbit(kep_E(1), kep_E(2), kep_E(3), kep_E(4), kep_E(5), 0, 2*pi, 0.1, mu_S);
-plot3(ss_AM(:,1),ss_AM(:,2),ss_AM(:,3),'LineWidth',1.5);
-plot3(ss_ME(:,1),ss_ME(:,2),ss_ME(:,3),'LineWidth',1.5);
+plot3(ss_AM(1,:),ss_AM(2,:),ss_AM(3,:),'LineWidth',1.5);
+plot3(ss_ME(1,:),ss_ME(2,:),ss_ME(3,:),'LineWidth',1.5);
 legend('failed PGA', 'asteroid', 'mars', 'earth', 'first arc', 'second arc')
 

@@ -30,7 +30,7 @@ tspan = linspace(0, 12*T, 20000); % 12 orbits [s]
 tspan_prop = linspace(0, 180 * 86400, 30000); % 180 days [s]
 options = odeset('RelTol', 1e-13, 'AbsTol', 1e-14);
 
-theta_G0 = (18 + 56/60 + 56/3600) * omega_E_deg_h; % [deg] 
+theta_G0 = (18 + 50/60 + 56/3600) * omega_E_deg_h; % [deg] 
 
 [rr0, vv0] = kep2car(a, e, i, OM, om, th, mu_E);
 ss0 = [rr0; vv0];
@@ -77,7 +77,7 @@ h_p   = vecnorm(ss_p(:, 1:3), 2, 2) - Re;
 
 mask = t >= t(end) - T; % last orbit (captures final decay)
 
-fprintf('Unperturbed -> h_min: %.2f km | h_max: %.2f km\n', min(h_unp), max(h_unp));
+fprintf('Unperturbed -> h_min: %.2f km | h_max: %.2f km\n', min(h_unp(mask)), max(h_unp(mask)));
 fprintf('Perturbed -> h_min: %.2f km | h_max: %.2f km\n', min(h_p(mask)), max(h_p(mask)));
 
 %% Propagation for both ode_2bp and ode_gauss

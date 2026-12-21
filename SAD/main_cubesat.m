@@ -163,38 +163,38 @@ A_target = [x_cass'; b'; z_cass']; % A_target * b = [0; 1; 0], det = +1
 %% Actuators: [X (RW); Y (IW); Z (RW)]
 rpm2rad = 2*pi / 60;
 
-%Torque limit and motor lag constant (tau)
-T_max_w = [0.008;  0.008;  0.008]; % [Nm] max torque
-tau_w = [0.10;   0.10;   0.10]; % [s]  motor time constant
+% Torque limit and motor lag constant (tau)
+T_max_w = [0.008;  0.008;  0.008];  % [Nm] max torque
+tau_w = [0.10;   0.10;   0.10];     % [s]  motor time constant
 
-%RPM limits (500 min for IW so it doesn't go through 0)
-rpm_min = [-5000;   500;  -5000]; % [rpm]
-rpm_max = [ 5000;  5000;   5000]; % [rpm]
-rpm_0 = [    0;  2500;      0]; % [rpm] initial speed
+% RPM limits (500 min for IW so it doesn't go through 0)
+rpm_min = [-5000;   500;  -5000];   % [rpm]
+rpm_max = [ 5000;  5000;   5000];   % [rpm]
+rpm_0 = [    0;  2500;      0];     % [rpm] initial speed
 
 I_rw = 0.050 / (5000 * rpm2rad); % [kg*m^2] RW400-50
-I_iw = I_rw; % [kg*m^2] IW
-I_w = [I_rw; I_iw; I_rw];
+I_iw = I_rw;                     % [kg*m^2] IW
+I_w  = [I_rw; I_iw; I_rw];
 
-%Wheel moments limits
+% Wheel moments limits
 h_min = I_w .* (rpm_min * rpm2rad); % [Nms]
 h_max = I_w .* (rpm_max * rpm2rad); % [Nms]
-h_r0 = I_w .* (rpm_0   * rpm2rad); % [Nms]
+h_r0  = I_w .* (rpm_0   * rpm2rad); % [Nms]
 
-u_test = [-0.012; 0.012; -0.002]; % [Nm] standalone test input
+u_test = [-0.012; 0.012; -0.002];   % [Nm] standalone test input
 
 %% Lqr
 hr0 = 0.025;
 hr0_vec  = [0; 0.025; 0];
 
-hr0_skew = [ 0, -hr0_vec(3),  hr0_vec(2);
-             hr0_vec(3),  0, -hr0_vec(1);
-            -hr0_vec(2),  hr0_vec(1), 0];
+hr0_skew = [    0,        -hr0_vec(3),  hr0_vec(2);
+             hr0_vec(3),      0,       -hr0_vec(1);
+            -hr0_vec(2),  hr0_vec(1),      0];
 
 Aw = I_inv * hr0_skew;
 
-w_det  = deg2rad(0.01); % [rad/s]
-t_det = 100; % [s]
+w_det = deg2rad(0.01); % [rad/s]
+t_det = 100;           % [s]
 
 % finding poles
 sigma = log(norm(omega_0) / w_det) / t_det;
@@ -229,12 +229,10 @@ x_lqr = deg2rad(1);
 u_max_lqr = 0.0004;
 
 Q_lqr = diag([repmat(1/x_alpha_dot^2,1,3),repmat(1/x_lqr^2,1,3)]);
-
 R_lqr = diag(repmat(1/u_max_lqr^2,1,3));
-
 K_lqr = lqr(A,B,Q_lqr,R_lqr);
 
-alpha_sw = deg2rad(5);  %Lyapunov -> LQR
+alpha_sw = deg2rad(5);  % Lyapunov -> LQR
 
 % Math verification
 %eig_cl = eig(A_det - B_det * K_det); %needs to be identical to 'poles'
@@ -254,8 +252,7 @@ Q_lyap = diag([repmat(1/x_alpha_dot_lyap^2,1,3), repmat(1/x_lyap^2,1,3)]);
 u_max_lyap = 0.0010; % [Nm]
 
 R_lyap = diag(repmat(1/u_max_lyap^2,1,3));
-
-K_lyap = lqr(A,B,Q_lyap,R_lyap);
+K_lyap = lqr(A, B, Q_lyap, R_lyap);
 
 k1 = mean(diag(K_lyap(:,1:3)));
 k2 = mean(diag(K_lyap(:,4:6)));
@@ -269,20 +266,21 @@ y_sun = cross(h_orb, s); y_sun = y_sun / norm(y_sun);
 z_sun = cross(s, y_sun);
 A_target_sun = [s'; y_sun'; z_sun']; % A_target_sun * s = [1; 0; 0], det = +1
 
-%% Task 5: Run simulation and plots
+%% Task 5: Run simulation
 % Run Simulation
 out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', 'Tf');
-%Data extraction
-t = out.t;
-M_srp = out.M_srp;
-M_mag = out.M_mag;
-M_gg = out.M_gg;
-r_N = out.r_N; 
-u_cmd = squeeze(out.u).';
-M_c = squeeze(out.M_c).';
-w_whl = squeeze(out.sat).';
-w_b = squeeze(out.omega_body).';
-sat = out.sat;
+
+% Data extraction
+t        = out.t;
+M_srp    = out.M_srp;
+M_mag    = out.M_mag;
+M_gg     = out.M_gg;
+r_N      = out.r_N; 
+u_cmd    = squeeze(out.u).';
+M_c      = squeeze(out.M_c).';
+w_whl    = squeeze(out.sat).';
+w_b      = squeeze(out.omega_body).';
+sat      = out.sat;
 ctrl_trq = out.u;
 
 omega_body = squeeze(out.omega_body);

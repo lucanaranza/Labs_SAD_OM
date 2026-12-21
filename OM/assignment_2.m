@@ -15,6 +15,7 @@ kep0 = [a; e; i; OM; om; th];
 mu_E = astroConstants(13); % [km^3/s^2]
 Re = astroConstants(23); % [km]
 omega_E_deg_h = 360 / astroConstants(53); % [deg/h]
+J2 = astroConstants(33);
 
 % Coefficients for atmospheric drag
 drag.omega = omega_E_deg_h;
@@ -38,14 +39,10 @@ ss0 = [rr0; vv0];
 %% Ground tracks
 % Ground track of the nominal case
 
-J2 = 0;
-
-[alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re);
+[alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E);
 
 
 % Ground track of the perturbed case
-
-J2 = astroConstants(33);
 
 [alpha_p, delta_p, lon_p, lat_p] = groundTrack(ss0, theta_G0, tspan, omega_E_deg_h, mu_E, J2, Re, drag);
 

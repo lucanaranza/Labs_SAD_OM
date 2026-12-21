@@ -34,7 +34,15 @@ function [alpha, delta, lon, lat] = groundTrack(ss0, theta_G0, tspan, omega_E_de
 % 14-12-26: added drag coefficient
 % 29-11-26: first version
 
-if nargin < 8
+if ~exist('J2','var') || isempty(J2)
+    J2 = 0;
+end
+
+if ~exist('Re','var') || isempty(Re)
+    Re = 0;
+end
+
+if ~exist('drag','var') || isempty(drag)
     drag = [];
 end
 

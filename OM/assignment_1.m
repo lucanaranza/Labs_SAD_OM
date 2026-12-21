@@ -136,8 +136,22 @@ v_p_f = sqrt(mu_M / p_f) * (1 + e_f);
 
 ss0_i = [rr_p; [0, v_p_i, 0]'];
 ss0_f = [rr_p; [0, v_p_f, 0]'];
-tspan_i = 0 : -1 : -3600;
-tspan_f = 0 : 3600;     % just for test, to be changed with real time inside the SOI <
+
+% time inside Mars' SOI
+r_SOI = 170.0 * r_M;
+theta_f = 1 / e_f * (a_f * (1-e_f^2) / r_SOI - 1);
+E_f = 2 * atanh(sqrt((e_f-1)/(e_f+1)) * tan(theta_f/2));
+M_f = e_f * sinh(E_f) - E_f;
+t_f = -M_f * sqrt(-a_f^3 / mu_M);
+
+theta_i = 1 / e_i * (a_i * (1-e_i^2) / r_SOI - 1);
+E_i = 2 * atanh(sqrt((e_i-1)/(e_i+1)) * tan(theta_i/2));
+M_i = e_i * sinh(E_i) - E_i;
+t_i = -M_i * sqrt(-a_i^3 / mu_M);
+t_fb = t_i + t_f;
+
+tspan_i = 0 : -1 : -t_i;
+tspan_f = 0 :  1 :  t_f;     
 
 [~, ss_i, ~] = propagate_orbit(ss0_i, tspan_i, mu_M);
 [~, ss_f, ~] = propagate_orbit(ss0_f, tspan_f, mu_M);

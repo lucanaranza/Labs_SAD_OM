@@ -202,7 +202,7 @@ a_vec = linspace(a - a*0.5, a + a*0.5, 10);
 
 i_vec = linspace(i - i*0.5, i + i*0.5, 10);
 
-t_span = [0, 10*24*3600]; % da cambiare
+t_span = [0, 11*24*3600]; % da cambiare
 
 h_min = 0; % Da scegliere
 
@@ -236,11 +236,87 @@ for ii = 1:length(a_vec)
     end
 end
 
+%% Real Data Analysis (JPL Horizons Ephemerides, 2020-2026)
+files  = {'horizons_results_21574.txt', 'horizons_results_13969.txt'};
+titles = {'ERS-1 (LEO, NORAD 21574)', 'TDRS 1 (GEO Graveyard, NORAD 13969)'};
+wins   = [30, 65]; % Moving-average window [days]: 30d (LEO J2 oscillations), 65d for GEO
+
+for k = 1:2
+    % Load osculating Keplerian elements from JPL Horizons ephemeris file
+    [~, jd, kep] = read_horizons(files{k}, mu_E);
+    t_dt = datetime(jd, 'ConvertFrom', 'juliandate');
+
+    % Extract orbital elements and convert angles from rad to deg
+    a_r  = kep(:, 1);           % Semi-major axis [km]
+    e_r  = kep(:, 2);           % Eccentricity [-]
+    i_r  = rad2deg(kep(:, 3));  % Inclination [deg]
+    OM_r = rad2deg(kep(:, 4));  % Right ascension of the ascending node [deg]
+    om_r = rad2deg(kep(:, 5));  % Argument of pericentre [deg]
+
+    % Apply moving-average filter to isolate secular/long-period trends in a and e
+    a_filt = movmean(a_r, wins(k));
+    e_filt = movmean(e_r, wins(k));
+
+    % Insert NaNs at 360 -> 0 deg wrap-around transitions to avoid vertical plot artifacts
+    OM_plot = OM_r;
+    OM_plot([false; abs(diff(OM_plot)) > 180]) = NaN;
+    om_plot = om_r;
+    om_plot([false; abs(diff(om_plot)) > 180]) = NaN;
+
+    % Plot orbital elements evolution
+    fig = figure('Name', titles{k}, 'Color', 'w');
+    tl  = tiledlayout(2, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+    % Semi-major axis
+    ax1 = nexttile;
+    plot(t_dt, a_r, 'Color', [0.75 0.75 0.75]); hold on
+    plot(t_dt, a_filt, 'b', 'LineWidth', 1.4)
+    grid on; ylabel('a [km]')
+    if k == 2
+        % Disable scientific-notation offset for readability on GEO altitude scale
+        ax1.YAxis.Exponent = 0;
+        ytickformat('%.1f')
+    end
+
+    % Eccentricity
+    nexttile
+    plot(t_dt, e_r, 'Color', [0.75 0.75 0.75]); hold on
+    plot(t_dt, e_filt, 'b', 'LineWidth', 1.4)
+    grid on; ylabel('e [-]')
+
+    % Inclination
+    nexttile
+    plot(t_dt, i_r, 'b', 'LineWidth', 1.1)
+    grid on; ylabel('i [deg]')
+
+    % RAAN
+    nexttile
+    plot(t_dt, OM_plot, 'b', 'LineWidth', 1.1)
+    grid on; ylabel('\Omega [deg]')
+    if k == 1
+        ylim([0 360]); yticks(0:90:360);
+    end
+
+    % Argument of pericentre
+    nexttile
+    plot(t_dt, om_plot, 'b', 'LineWidth', 1.1)
+    grid on; ylabel('\omega [deg]')
+    if k == 1
+        ylim([0 360]); yticks(0:90:360);
+    end
+
+    % Place legend in empty 6th tile
+    lgd = legend(ax1, 'Osculating', sprintf('%d-day mean', wins(k)), 'FontSize', 10);
+    lgd.Layout.Tile = 6;
+
+    title(tl, ['Real Orbital Elements Evolution (2020–2026): ', titles{k}])
+end
+
 %% Plot
 
 figure('Name','Orbital stability map')
 subplot(1,2,1)
-h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_e, 'CellLabelColor', 'none');
+h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_e', 'CellLabelColor', 'none');
 h.Colormap = parula;
 h.YDisplayData = flipud(h.YDisplayData);
 h.MissingDataColor = [0.8 0.8 0.8];
@@ -248,11 +324,15 @@ h.XLabel = 'Initial semi-major axis [km]';
 h.YLabel = 'Initial inclination [deg]';
 h.Title  = '\Delta{e}';
 
+%I think the plots might need to be left-right not down-up
+%If not just remove ' from delta_i and delta_e
+
 subplot(1,2,2)
-h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_i, 'CellLabelColor', 'none');
+h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_i', 'CellLabelColor', 'none');
 h.Colormap = parula;
 h.YDisplayData = flipud(h.YDisplayData);
 h.MissingDataColor = [0.8 0.8 0.8];
 h.XLabel = 'Initial semi-major axis [km]';
 h.YLabel = 'Initial inclination [deg]';
 h.Title  = '\Delta{i}';
+

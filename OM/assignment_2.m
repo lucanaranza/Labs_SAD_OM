@@ -195,3 +195,64 @@ axis equal; grid on
 xlabel('Perifocal x [km]'); ylabel('Perifocal y [km]')
 title('Orbital Decay (J_2 + Drag)')
 legend('Location', 'northeastoutside')
+
+%% Sensitivity analysis
+
+a_vec = linspace(a - a*0.5, a + a*0.5, 10);
+
+i_vec = linspace(i - i*0.5, i + i*0.5, 10);
+
+t_span = [0, 10*24*3600]; % da cambiare
+
+h_min = 0; % Da scegliere
+
+options = odeset('RelTol', 1e-6, 'AbsTol', 1e-6);
+
+delta_e = zeros(length(a_vec), length(i_vec));
+delta_i = zeros(length(a_vec), length(i_vec));
+
+for ii = 1:length(a_vec)
+    for jj = 1:length(i_vec)
+        if a_vec(ii)*(1-e) < Re + h_min
+            delta_e(ii,jj) = NaN;
+            delta_i(ii,jj) = NaN;
+
+        else
+            [rr_ij, vv_ij] = kep2car(a_vec(ii), e, i_vec(jj), OM, om, th, mu_E);
+            ss_0 = [rr_ij; vv_ij];
+            [~, ss_ij] = ode113(@(t, ss) ode_2bp(t, ss, mu_E, J2, Re, drag), t_span, ss_0, options);
+
+            [a_ij, e_ij, i_ij] = car2kep(ss_ij(end,1:3)', ss_ij(end,4:6)', mu_E);
+
+            if a_ij*(1-e_ij) < Re + h_min
+                delta_e(ii,jj) = NaN;
+                delta_i(ii,jj) = NaN;
+
+            else
+                delta_e(ii,jj) = e_ij - e;
+                delta_i(ii,jj) = rad2deg(i_ij - i_vec(jj));
+            end
+        end
+    end
+end
+
+%% Plot
+
+figure('Name','Orbital stability map')
+subplot(1,2,1)
+h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_e, 'CellLabelColor', 'none');
+h.Colormap = parula;
+h.YDisplayData = flipud(h.YDisplayData);
+h.MissingDataColor = [0.8 0.8 0.8];
+h.XLabel = 'Initial semi-major axis [km]';
+h.YLabel = 'Initial inclination [deg]';
+h.Title  = '\Delta{e}';
+
+subplot(1,2,2)
+h = heatmap(round(a_vec), round(rad2deg(i_vec)), delta_i, 'CellLabelColor', 'none');
+h.Colormap = parula;
+h.YDisplayData = flipud(h.YDisplayData);
+h.MissingDataColor = [0.8 0.8 0.8];
+h.XLabel = 'Initial semi-major axis [km]';
+h.YLabel = 'Initial inclination [deg]';
+h.Title  = '\Delta{i}';

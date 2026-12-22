@@ -1,19 +1,19 @@
 clear; clc; close all;
-% Group 39 - SAD Main Script Matlab - Revised 18/11/2026 %
+% Group 39 - SAD Main Script Matlab - Revised 21/12/2026 %
 
-%% Orbit parameters and environment
-% 1) Input Parameters: Keplerian elements 
+%% 1) Orbit parameters and environment
+%  1.0) Input Parameters: Keplerian elements 
 h = 1629E3;             % [m]   Altitude
 e = 0.01;               % []    Eccentricity
 i = deg2rad(45);        % [rad] Inclination
 RAAN = deg2rad(0);      % [rad] Right Ascension of ascending node
 AOP = deg2rad(0);       % [rad] Argument of Periapsis
-theta_0 = deg2rad(0); % [rad] True anomaly at t=0s
+theta_0 = deg2rad(0);   % [rad] True anomaly at t=0s
 
-% 1.1) Launcher Input parameters
+%  1.1) Launcher Input parameters
 omega_0 = [0.03; 0.07; 0.05];   % [rad/s] Initial Angular Rates
 
-% 2) Constant Parameters: 
+%  1.2) Constant Parameters: 
 G = 6.67E-11;               % [m^3/(kg*s^2)] Gravitational Constant
 c = 3E8;                    % [m/s] Speed of Light in Vacuum
 J_s = 1358;                 % [W/m^2] Jsun @ 1AU
@@ -26,7 +26,7 @@ tilt_mag = deg2rad(11.5);   % [rad] Inclination of Magnetic North Pole wrt Geogr
 T_e = 23*60*60 + 56*60 + 4; % [s] Earth Sidereal Period
 T_s = 365.25 * 24 * 3600;   % [s] Earth around the Sun Sidereal Period
 
-g10 = -29404.8E-9;          % [T] Earth's Magnetic Fields components
+g10 = -29404.8E-9;          % [T] Earth's Magnetic Fields components, 
 g11 =  -1450.9E-9;  
 h11 =   4652.5E-9;   
 H0 = sqrt(g10^2 + g11^2 + h11^2);
@@ -34,30 +34,26 @@ A0 = eye(3);                % [] Preallocation of DCM Matrix at t=0s
 A0_true = [ 0.36, -0.48,  0.80;
             0.80,  0.60,  0.00;
            -0.48,  0.64,  0.60]; % random initial orientation matrix (different from A0 in dead reckoning)
-% 3) Initial Calculations dependant on Input Parameters and Constant
-% Parameters
-a = R_e + h;              % [m] Semi-Major Axis
-Tf = 2*pi*sqrt(a^3/mu_e); % [s] orbit period 
-n_e = sqrt(mu_e/a^3);     % [rad/s] Mean Motion of the Satellite Around Earth
-n_s = 2*pi/T_s;           % [rad/s] Mean Motion of the sun
-P = J_s/c;                % [Pa] Solar Radiation pressure @ 1AU
-omega_e = 2*pi/T_e;       % [rad/s] Earth's rotation speed
+
+% 3) Initial Calculations dependant on Input Parameters and Constants
+a = R_e + h;               % [m] Semi-Major Axis
+Tf = 2*pi*sqrt(a^3/mu_e);  % [s] orbit period 
+n_e = sqrt(mu_e/a^3);      % [rad/s] Mean Motion of the Satellite Around Earth
+n_s = 2*pi/T_s;            % [rad/s] Mean Motion of the sun
+P = J_s/c;                 % [Pa] Solar Radiation pressure @ 1AU
+omega_e = 2*pi/T_e;        % [rad/s] Earth's rotation speed
 
 %% Geometric, Mass, Electrical properties of the Satellite
 % 1) Inertia Properties 
 Ixx = 22.53E-2;
 Iyy = 26.71E-2;
 Izz = 33.03E-2;
-Ixy = 0; Iyx = Ixy;
-Ixz = 0; Izx = Ixz;
-Iyz = 0; Izy = Iyz;
+I_diag = [Ixx, Iyy, Izz];
 
 %Inertia Matrix - Not Diagonal
-I_depl = [Ixx, Ixy, Ixz;
-          Iyx, Iyy, Iyz;
-          Izx, Izy, Izz];   % [Kg*m^2]
+I_depl = diag(I_diag);  % [Kg*m^2]
 
-%Inverse of Inertia Matrix - Precomputed 
+%Inverse of Inertia Matrix - Precomputed - faster execution
 I_inv = I_depl \ eye(size(I_depl));
 r_CM = [0.015; 0.02; 0];    % [m]
 
@@ -92,35 +88,32 @@ A_panel = 0.0544;
 % 3) Electrical Properties 
 j_B = [0.01; 0.05; 0.01]; % Residual satellite dipole
 
-%% Gyroscope Parameters
-Ts = 0.01;              % [Hz]time step 100Hz
+%% Gyroscope Parameters (ADIS16490) ================ UNITS - DATASHEET NAME - INFO ==================================================================
+rng(42);                                        % 0) [] fixed draw of deterministic errors
+sk = @(v)[0 -v(3) v(2); v(3) 0 -v(1); -v(2) v(1) 0]; % Skew Symmetric Matrix Definition
+gyro_sat = deg2rad(100);                        % 1) [rad/s] - "Dynamic Range" - Saturation limit for each axis
+gyro_resolution = deg2rad(7.6294E-8);           % 2) [rad/s/LSB] - "Sensitivity" - Least Significant Bit, analog to digital conversion 32bit ADC
+gyro_sf = diag(1 + 1.7E-3*randn(3,1));          % 3) [-] - "Sensitivity repeatability" - Scale Factor deviation from calibrated value
+gyro_mis_axax = deg2rad(0.05/3)*randn(3);       % 4) [rad] - "Misalignment Axis to axis" - Non orthogonality between axis
+gyro_mis_axax(1:4:end) = 0;
+gyro_mis_axpack = deg2rad(0.25/3)*randn(3,1);   % 5) [rad] - "Misalignment Axis to frame (package)" - True Misalignment as rotation angle
+gyro_non_linearity = 0.3;                       % 6) [%] - "Best fit straight line, full scale (FS)" - Omitted because from datasheet is 10-5 °/s 
+gyro_bias_static = (8.7266E-6)*randn(3,1);      % 7) [rad/s] - "Bias Repeatability" - turn-on bias: constant offset, different each power cycle 1.8°/hr 
+ARW = 0.09*pi/180 /60;                          % 8) [rad/sqrt(s)] - "Angle Random Walk" - Angle Random Walk
+RRW = 1.7*pi/180/3600/60;                       % 9) [rad/s^3/2] - "Allan Variance fig7" - White noise driving the bias's derivative
+gyro_sampletime = 0.02;                         % 10) [s] Sample time of the sensors - 50Hz
 
-% Tactic gyroscope
-bias_deg_hr    = 1.8;                 % [deg/hr]
-arw_deg_sqrthr = 0.09;                % [deg/sqrt(hr)]
-RRW  = (bias_deg_hr * (pi/180) / 3600) / sqrt(3600); % [rad/s^(3/2)]
-ARW = arw_deg_sqrthr * (pi/180) / 60; % [rad/sqrt(s)] Angular Random Walk
+Pn_g = ARW^2;                                   % Noise power -> ARW squared
+Pb_g = RRW^2;                                   % Bias power -> RRW squared
 
-Pn_g = ARW^2; % Noise power
-Pb_g = RRW^2; % Bias power
+R_pkg = eye(3) - sk(gyro_mis_axpack);           % small-angle rotation, 1 matrix minus skew gyro misalignment axis - package
+A_eps = (eye(3) + gyro_mis_axax)*R_pkg;         % A_eps = (I+N)(I-[eps x]), 1 matrix plus gyro non orthogonality axis - axis
+gyro_GA = gyro_sf * A_eps;                      % G * A_eps -> Gain block (Matrix K*u)
+% ===================================================================================================================================================
 
-Scale_factor = [500; -450; 300]; % Error scale factor in ppm
-
-% In-Run Bias Stability (1.8 deg/h)
-Bias_static = [1.8; -1.8; 1.8] * (1/3600) * (pi/180);
-
-% Misalignment errors in radians
-g_xy =  0.05 * (pi/180); g_xz = -0.03 * (pi/180);
-g_yx = -0.04 * (pi/180); g_yz =  0.06 * (pi/180);
-g_zx =  0.02 * (pi/180); g_zy = -0.05 * (pi/180);
-
-M_misalign = [1,  g_xy,  g_xz;
-    g_yx,  1,  g_yz;
-    g_zx,  g_zy, 1];
-
-%% Star Tracker Parameters (6 fixed stars in FOV, boresight +Y_B)
+%% Star Tracker Parameters (6 fixed stars in FOV, boresight +Z_B) ================ UNITS - DATASHEET NAME - INFO ==================================================================
 N_stars = 6;
-
+star_t_sampletime = 0.1;
 % Off-boresight angles [rad] around +Y_B (all well inside FoV_half_deg = 12.7 deg)
 ang_x = [ 0.5,  6.0, -5.5,  5.0, -6.5,  2.0] * (pi/180);
 ang_z = [ 1.0,  5.5,  6.0, -5.0, -4.5, -6.5] * (pi/180);
@@ -151,6 +144,7 @@ earth_margin = 20 * (pi/180); % [rad] FoV_half_deg + Earth atmosphere margin
 
 % Orbit normal vector (always 90 deg from Earth nadir and Sun at t = 0)
 h_orb = [sin(RAAN)*sin(i); -cos(RAAN)*sin(i); cos(i)];
+% ===================================================================================================================================================
 
 %% A_target (Eclipse: +Y_B on Cassiopeia, +Z_B aligned as close as possible to h_orb)
 b = [0.47799905; 0.12671554; 0.86917207];
@@ -160,41 +154,33 @@ x_cass = cross(b, h_orb); x_cass = x_cass / norm(x_cass);
 z_cass = cross(x_cass, b);
 A_target = [x_cass'; b'; z_cass']; % A_target * b = [0; 1; 0], det = +1
 
-%% Actuators: [X (RW); Y (IW); Z (RW)]
-rpm2rad = 2*pi / 60;
 
-% Torque limit and motor lag constant (tau)
-T_max_w = [0.008;  0.008;  0.008];  % [Nm] max torque
-tau_w = [0.10;   0.10;   0.10];     % [s]  motor time constant
-
-% RPM limits (500 min for IW so it doesn't go through 0)
-rpm_min = [-5000;   500;  -5000];   % [rpm]
-rpm_max = [ 5000;  5000;   5000];   % [rpm]
-rpm_0 = [    0;  2500;      0];     % [rpm] initial speed
-
-I_rw = 0.050 / (5000 * rpm2rad); % [kg*m^2] RW400-50
-I_iw = I_rw;                     % [kg*m^2] IW
-I_w  = [I_rw; I_iw; I_rw];
-
-% Wheel moments limits
-h_min = I_w .* (rpm_min * rpm2rad); % [Nms]
-h_max = I_w .* (rpm_max * rpm2rad); % [Nms]
-h_r0  = I_w .* (rpm_0   * rpm2rad); % [Nms]
-
-u_test = [-0.012; 0.012; -0.002];   % [Nm] standalone test input
-
+%% Actuators: [X (RW); Y (IW); Z (RW)] - RW400-50 AAC CLYDE SPACE ================ UNITS - DATASHEET NAME - INFO ==================================================================
+rpm2rad = 2*pi/60;                         % 1) [] Conversion factor from revolution per minute to SI units
+h_limit = 50E-3 * ones(3,1);               % 2) [Nms] Maximum angular momentum stored (modulus) - valid for both UPPER and LOWER
+T_max_acc = [0.008; 0.008; 0.008];         % 5) [Nm] Torque limit (max torque generated by the wheels), accelerating
+T_max_dec = [0.012; 0.012; 0.012];         % 6) [Nm] Torque limit (max torque generated by the wheels), decelerating
+tau_w   = [0.10; 0.10; 0.10];              % 7) [s] Motor lag time constant (modelled as a LPF, 1st order)
+rpm_min = [-5000; 500; -5000];             % 8) [rpm] Minimum rotations per minute, w is signed so negative with max abs value for the RW, nonzero for the IW
+rpm_max = [ 5000; 5000; 5000];             % 9) [rpm] Maximum rotations per minute, same w for each one of them
+rpm_0   = [0; 2500; 0];                    % 10) [rpm] Initial speed, zero for RW, nonzero for IW
+I_rw = 50E-3 / (5000*rpm2rad);             % 11) [kg*m^2] Inertia of the reaction wheels - RW400-50 - h = Iw -> I = h/w (From Total momentum storage)
+I_iw = I_rw;                               % 12) [kg*m^2] Inertia of the inertia wheel - RW400-50 
+I_w = [I_rw; I_iw; I_rw];                  % Allocation of the inertia in the correct positions RW - IW - RW
+h_r0 = [0; rpm_0(2)*I_rw; 0];              % 13) [Nms] Initial t=0s value for the angular momentum stored in the wheels
+ 
 %% Lqr
 hr0 = 0.025;
 hr0_vec  = [0; 0.025; 0];
 
-hr0_skew = [    0,        -hr0_vec(3),  hr0_vec(2);
-             hr0_vec(3),      0,       -hr0_vec(1);
-            -hr0_vec(2),  hr0_vec(1),      0];
+hr0_skew = [ 0, -hr0_vec(3),  hr0_vec(2);
+             hr0_vec(3),  0, -hr0_vec(1);
+            -hr0_vec(2),  hr0_vec(1), 0];
 
 Aw = I_inv * hr0_skew;
 
-w_det = deg2rad(0.01); % [rad/s]
-t_det = 100;           % [s]
+w_det  = deg2rad(0.01); % [rad/s]
+t_det = 100; % [s]
 
 % finding poles
 sigma = log(norm(omega_0) / w_det) / t_det;
@@ -213,6 +199,8 @@ B_det = I_inv;
 %K_det = place(A_det,B_det,poles);
 %place() with real and complex poles adds off-diagonal terms based on hr0 
 %to cancel the IW gyroscopic coupling, wasting peak torque
+
+
 K_det = sigma * I_depl;
 
 %% Lqr
@@ -229,10 +217,12 @@ x_lqr = deg2rad(1);
 u_max_lqr = 0.0004;
 
 Q_lqr = diag([repmat(1/x_alpha_dot^2,1,3),repmat(1/x_lqr^2,1,3)]);
+
 R_lqr = diag(repmat(1/u_max_lqr^2,1,3));
+
 K_lqr = lqr(A,B,Q_lqr,R_lqr);
 
-alpha_sw = deg2rad(5);  % Lyapunov -> LQR
+alpha_sw = deg2rad(5);  %Lyapunov -> LQR
 
 % Math verification
 %eig_cl = eig(A_det - B_det * K_det); %needs to be identical to 'poles'
@@ -252,7 +242,8 @@ Q_lyap = diag([repmat(1/x_alpha_dot_lyap^2,1,3), repmat(1/x_lyap^2,1,3)]);
 u_max_lyap = 0.0010; % [Nm]
 
 R_lyap = diag(repmat(1/u_max_lyap^2,1,3));
-K_lyap = lqr(A, B, Q_lyap, R_lyap);
+
+K_lyap = lqr(A,B,Q_lyap,R_lyap);
 
 k1 = mean(diag(K_lyap(:,1:3)));
 k2 = mean(diag(K_lyap(:,4:6)));
@@ -266,27 +257,26 @@ y_sun = cross(h_orb, s); y_sun = y_sun / norm(y_sun);
 z_sun = cross(s, y_sun);
 A_target_sun = [s'; y_sun'; z_sun']; % A_target_sun * s = [1; 0; 0], det = +1
 
-%% Task 5: Run simulation
+%% Task 5: Run simulation and plots
 % Run Simulation
-out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '1e-2', 'StopTime', 'Tf');
-
-% Data extraction
-t        = out.t;
-M_srp    = out.M_srp;
-M_mag    = out.M_mag;
-M_gg     = out.M_gg;
-r_N      = out.r_N; 
-u_cmd    = squeeze(out.u).';
-M_c      = squeeze(out.M_c).';
-w_whl    = squeeze(out.sat).';
-w_b      = squeeze(out.omega_body).';
-sat      = out.sat;
+out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '5e-3', 'StopTime', 'Tf');
+%Data extraction
+t = out.t;
+M_srp = out.M_srp;
+M_mag = out.M_mag;
+M_gg = out.M_gg;
+r_N = out.r_N; 
+u_cmd = squeeze(out.u).';
+M_c = squeeze(out.M_c).';
+w_whl = squeeze(out.omega_wheels).';
+w_b = squeeze(out.omega_body).';
+omega_wheels = out.omega_wheels;
 ctrl_trq = out.u;
 
 omega_body = squeeze(out.omega_body);
 omega_norm = vecnorm(omega_body)';
 
-A_real = out.A_real; 
+A_real = out.A_BN; 
 A_est  = out.A_est;   
 
 % Base loop length STRICTLY on the physical dimension of the estimated matrix
@@ -425,7 +415,7 @@ title('Spacecraft Angular Velocity');
 legend('\omega_x', '\omega_y', '\omega_z', '||\omega||', 'Location', 'best');
 
 %% True Pointing Error wrt A_target
-A_r = out.A_real;
+A_r = A_real;
 N_s = size(A_r, 3);
 t_a = linspace(0, out.tout(end), N_s)';
 
@@ -444,7 +434,7 @@ err_T  = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target') - 1) / 2)));
 err_Tr = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target ) - 1) / 2)));
 
 %% True Pointing Error wrt Active Target (Sun / Cassiopeia)
-A_r = out.A_real;
+A_r = out.A_BN;
 N_s = size(A_r, 3);
 t_a = linspace(0, out.tout(end), N_s)';
 ecl_at_a = interp1(t, double(out.its_eclipse_time), t_a, 'nearest') > 0.5;
@@ -468,3 +458,47 @@ if ~isempty(ecl_i)
 end
 grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
 title('True Pointing Error wrt Active Target (Sun / Cassiopeia)');
+
+
+%% Attitude Determination Error (A_est vs true A_BN)
+A_e  = out.A_est;
+N_e  = size(A_e, 3);
+dt_e = out.tout(end) / (N_e - 1);
+
+% Last available estimate at each true-attitude time (rates differ)
+idx = min(max(floor(t_a/dt_e + 1e-6) + 1, 1), N_e);
+
+% Rotation angle from an error DCM, accurate at small angles
+ang = @(E) atan2d(0.5*norm([E(2,3)-E(3,2); E(3,1)-E(1,3); E(1,2)-E(2,1)]), ...
+    (trace(E) - 1)/2);
+
+theta_est    = zeros(N_s, 1);   % estimated vs true
+theta_pt_est = zeros(N_s, 1);   % estimated vs target
+for k = 1:N_s
+    if ecl_at_a(k)
+        A_ref = A_target;
+    else
+        A_ref = A_target_sun;
+    end
+    A_k = A_e(:,:,idx(k));
+    theta_est(k)    = ang(A_k * A_r(:,:,k)');
+    theta_pt_est(k) = ang(A_k * A_ref');
+end
+
+figure('Name', 'Attitude Determination Error', 'Color', 'w');
+
+subplot(2,1,1);
+semilogy(t_a, theta_est, 'b', 'LineWidth', 1.2); hold on;
+if ~isempty(ecl_i)
+    xline(t(ecl_i), 'r--', 'Eclipse start');
+    xline(t(ecl_f), 'g--', 'Eclipse end');
+end
+grid on; xlabel('Time [s]'); ylabel('\theta_{est} [deg]');
+title('Attitude Determination Error (A_{est} vs A_{BN})');
+
+subplot(2,1,2);
+plot(t_a, theta_err, 'b', 'LineWidth', 1.2); hold on;
+plot(t_a, theta_pt_est, 'r--', 'LineWidth', 1);
+grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
+legend('True', 'Estimated');
+title('Pointing Error wrt Active Target');

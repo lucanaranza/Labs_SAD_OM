@@ -35,7 +35,7 @@ function [deltaV_fb, h_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
 
     f = @(r_p) pericenter(r_p, delta, vv_inf_i, vv_inf_f, mu_P1);
 
-    h_min = 300;    % [km]
+    h_min = 300.2;    % [km]
     r_min = r_P1 + h_min;
     r_max = 170 * r_P1;
     f_min = f(r_min);
@@ -44,7 +44,7 @@ function [deltaV_fb, h_p] = powered_flyby(vv_inf_i, vv_inf_f, id_P1)
         h_p = NaN;
         return
     end
-
+    
     r_p = fzero(f, [r_min, r_max]);
 
     h_p = r_p - r_P1;

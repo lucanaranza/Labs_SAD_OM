@@ -1,4 +1,4 @@
-function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt)
+function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, id_P2, t1_min, t1_max, tfb_min, tfb_max, t2_min, t2_max, dt, verbose)
 % design a trajectory with flyby with the following steps:
 %   asteroid id_A --> planet id_P1 --> planet id_P2
 %
@@ -138,13 +138,14 @@ function [DeltaV_opt, DELTAV, DELTAT, h_p, VV_INF] = mission_cost(id_A, id_P1, i
     end
 
     % --- Display ---
-    fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
-    fprintf('%-26s %.3f km/s\n', 'Departure Delta V:', norm(DELTAV(1, :)));
-    fprintf('%-26s %.3f km/s\n', 'Powered manoeuvre Delta V:', DELTAV(2, 2));
-    fprintf('%-26s %.3f km/s\n', 'Arrival Delta V:', norm(DELTAV(3, :)));
-    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Departure:', DELTAT(1, :));
-    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Fly-By:', DELTAT(2, :));
-    fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Arrival:', DELTAT(3, :));
-    fprintf('%-26s %.3f km\n', 'Pericentre:', h_p);
-
+    if nargin < 11 || verbose
+       fprintf('%-26s %.3f km/s\n', 'Minimum Delta V:', DeltaV_opt);
+       fprintf('%-26s %.3f km/s\n', 'Departure Delta V:', norm(DELTAV(1, :)));
+       fprintf('%-26s %.4f km/s\n', 'Powered manoeuvre Delta V:', DELTAV(2, 2));
+       fprintf('%-26s %.3f km/s\n', 'Arrival Delta V:', norm(DELTAV(3, :)));
+       fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Departure:', DELTAT(1, :));
+       fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Fly-By:', DELTAT(2, :));
+       fprintf('%-26s %04d-%02d-%02d %02d:%02d:%02.0f\n', 'Arrival:', DELTAT(3, :));
+       fprintf('%-26s %.3f km\n', 'Pericentre:', h_p);
+    end
 end

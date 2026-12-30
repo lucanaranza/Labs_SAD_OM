@@ -256,15 +256,18 @@ y_sun = cross(h_orb, s); y_sun = y_sun / norm(y_sun);
 z_sun = cross(s, y_sun);
 A_target_sun = [s'; y_sun'; z_sun']; % A_target_sun * s = [1; 0; 0], det = +1
 
-%% Task 5: Run simulation and plots
+%% Run simulation and plots
+enableControl = 1; % 0 = Uncontrolled, 1 = Controlled
+
 % Run Simulation
 out = sim('cubesat', 'Solver', 'ode4', 'FixedStep', '5e-3', 'StopTime', 'Tf');
-%Data extraction
+
+% Data extraction
 t = out.t;
 M_srp = out.M_srp;
 M_mag = out.M_mag;
 M_gg = out.M_gg;
-r_N = out.r_N; 
+r_N = out.r_N;
 u_cmd = squeeze(out.u).';
 M_c = squeeze(out.M_c).';
 w_whl = squeeze(out.omega_wheels).';
@@ -275,9 +278,63 @@ ctrl_trq = out.u;
 omega_body = squeeze(out.omega_body);
 omega_norm = vecnorm(omega_body)';
 
-A_real = out.A_BN; 
-A_est  = out.A_est;   
+theta_err = squeeze(out.theta_err);
+theta_err = theta_err(:);
+t_theta = linspace(0, out.tout(end), numel(theta_err))';
 
+ecl_i = find(out.its_eclipse_time, 1, 'first');
+ecl_f = find(out.its_eclipse_time, 1, 'last');
+
+A_real = out.A_BN;
+A_est  = out.A_est;
+
+% Uncontrolled / Controlled Main Plot
+if enableControl == 1
+    mode_str = 'Controlled';
+    col = 'b';
+else
+    mode_str = 'Uncontrolled';
+    col = 'r';
+end
+
+figure('Name', [mode_str ' - Rate & Pointing Error'], 'Color', 'w');
+
+subplot(2,1,1);
+plot(t, rad2deg(omega_norm), col, 'LineWidth', 1.2); hold on;
+yline(1.5, 'k:', 'ST limit (1.5 deg/s)');
+grid on; ylabel('||\omega_B|| [deg/s]');
+ylim([0 6.5]); xlim([0 t(end)]);
+title([mode_str ' Dynamics over One Orbit']);
+
+subplot(2,1,2);
+plot(t_theta, theta_err, col, 'LineWidth', 1.2); hold on;
+if ~isempty(ecl_i)
+    xline(t(ecl_i), 'k--', 'Eclipse start', 'LabelVerticalAlignment', 'bottom');
+    xline(t(ecl_f), 'k--', 'Eclipse end', 'LabelVerticalAlignment', 'bottom');
+end
+grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
+ylim([0 185]); xlim([0 t(end)]);
+
+% Spacecraft angular velocity
+figure('Name', [mode_str ' - Angular Velocity'], 'Color', 'w');
+plot(t, w_b(:,1), 'r', t, w_b(:,2), 'g', t, w_b(:,3), 'b', ...
+    t, omega_norm, 'm--', 'LineWidth', 1.2);
+grid on; xlabel('Time [s]'); ylabel('\omega [rad/s]'); xlim([0 t(end)]);
+title([mode_str ' Spacecraft Angular Velocity']);
+legend('\omega_x', '\omega_y', '\omega_z', '||\omega||', 'Location', 'best');
+
+if enableControl == 0
+    fprintf('UNCONTROLLED | ||w||: min=%.2f, mean=%.2f, max=%.2f deg/s | theta_e: mean=%.1f, max=%.1f deg\n', ...
+        min(rad2deg(omega_norm)), mean(rad2deg(omega_norm)), max(rad2deg(omega_norm)), ...
+        mean(theta_err), max(theta_err));
+    return;
+end
+
+fprintf('CONTROLLED   | ST lock (<1.5 deg/s): %.1f s | Detumbled (<0.01 deg/s): %.1f s\n', ...
+    t(find(rad2deg(omega_norm) < 1.5, 1, 'first')), ...
+    t(find(rad2deg(omega_norm) < 0.01, 1, 'first')));
+
+%% Controlled-Only Processing & Plots
 % Base loop length STRICTLY on the physical dimension of the estimated matrix
 N_samples = size(A_est, 3);
 
@@ -300,12 +357,12 @@ for k = 1:N_samples
     A_e = A_est(:,:,k);
 
     % Error matrix
-    A_err = A_e * A_r'; 
+    A_err = A_e * A_r';
 
     % Extract angles
-    error_roll(k)  = -A_err(2,3); 
-    error_pitch(k) =  A_err(1,3); 
-    error_yaw(k)   = -A_err(1,2); 
+    error_roll(k)  = -A_err(2,3);
+    error_pitch(k) =  A_err(1,3);
+    error_yaw(k)   = -A_err(1,2);
 end
 
 % Convert to arcsec
@@ -313,8 +370,6 @@ arcsec_conv = (180/pi) * 3600;
 error_roll_arcsec  = error_roll  * arcsec_conv;
 error_pitch_arcsec = error_pitch * arcsec_conv;
 error_yaw_arcsec   = error_yaw   * arcsec_conv;
-
-%% Plots
 
 mask_st = t_tilde > 50;
 
@@ -331,43 +386,28 @@ semilogy(t, vecnorm(M_srp, 2, 2), 'g', 'LineWidth', 1.5);
 grid on; xlabel('Time [s]'); ylabel('Torque Magnitude [Nm]');
 legend('M_{mag}', 'M_{GG}', 'M_{SRP}', 'Location', 'best');
 title('Perturbation torques magnitude');
+xlim([0 t(end)]);
+ylim([1e-9 1e-5]);
 
 % Plot 2: Earth 3D orbit + Trajectory plot
-ecl_i = find(out.its_eclipse_time, 1, 'first');
-ecl_f = find(out.its_eclipse_time, 1, 'last');
 figure('Name', '3D Orbit', 'Color', 'w');
 [X, Y, Z] = sphere(40);
 surf(X*R_e, Y*R_e, Z*R_e, 'FaceColor', [0.2 0.5 0.8], 'EdgeColor', 'none', 'FaceAlpha', 0.6);
 hold on; plot3(r_N(:,1), r_N(:,2), r_N(:,3), 'k', 'LineWidth', 2);
 axis equal; grid on; view(45, 30);
 xlabel('X_N'); ylabel('Y_N'); zlabel('Z_N');
-plot3(r_N(ecl_i:ecl_f, 1), r_N(ecl_i:ecl_f, 2), r_N(ecl_i:ecl_f, 3), 'r', 'LineWidth', 2)
+plot3(r_N(ecl_i:ecl_f, 1), r_N(ecl_i:ecl_f, 2), r_N(ecl_i:ecl_f, 3), 'r', 'LineWidth', 2);
 title('Satellite Orbit 3D');
 
-% plot3(r_N(:,1), r_N(:,2), r_N(:,3), 'k', 'LineWidth', 2);
-%Start point (t=0)
 plot3(r_N(1,1), r_N(1,2), r_N(1,3), 'go', 'MarkerFaceColor', 'g', 'MarkerSize', 10);
-dir_vector = r_N(2,:) - r_N(1,:); %velocity vector at t0
+dir_vector = r_N(2,:) - r_N(1,:);
 dir_vector = (dir_vector / norm(dir_vector)) * R_e * 0.5;
-quiver3(r_N(1,1), r_N(1,2), r_N(1,3),dir_vector(1), dir_vector(2), dir_vector(3),'Color', 'r', 'LineWidth', 2.5, 'MaxHeadSize', 0.5);
-S_N_out = out.S_N_out; %Sun vector at t=0
-S_vec = S_N_out(1, :); 
-S_vec = S_vec / norm(S_vec);
+quiver3(r_N(1,1), r_N(1,2), r_N(1,3), dir_vector(1), dir_vector(2), dir_vector(3), 'Color', 'r', 'LineWidth', 2.5, 'MaxHeadSize', 0.5);
+S_N_out = out.S_N_out;
+S_vec = S_N_out(1, :) / norm(S_N_out(1, :));
 L = R_e * 2;
-quiver3(0, 0, 0, S_vec(1)*L, S_vec(2)*L, S_vec(3)*L,'Color', 'y', 'LineWidth', 2);
+quiver3(0, 0, 0, S_vec(1)*L, S_vec(2)*L, S_vec(3)*L, 'Color', 'y', 'LineWidth', 2);
 text(S_vec(1)*L*1.1, S_vec(2)*L*1.1, S_vec(3)*L*1.1, 'SUN', 'Color', 'y');
-
-%Trajectory plot
-plot3(r_N(:,1), r_N(:,2), r_N(:,3), 'k', 'LineWidth', 2);
-%Start point (t=0)
-plot3(r_N(1,1), r_N(1,2), r_N(1,3), 'go', 'MarkerFaceColor', 'g', 'MarkerSize', 10);
-
-% Velocity direction arrow
-dir_vector = r_N(2,:) - r_N(1,:); %velocity vector at t0
-dir_vector = (dir_vector / norm(dir_vector)) * R_e * 0.5;
-quiver3(r_N(1,1), r_N(1,2), r_N(1,3), ...
-    dir_vector(1), dir_vector(2), dir_vector(3), ...
-    'Color', 'r', 'LineWidth', 2.5, 'MaxHeadSize', 0.5);
 
 % 1) Ideal (controller u) vs Real (wheel M_c) torque
 labels = {'X', 'Y', 'Z'};
@@ -394,88 +434,29 @@ grid on; xlabel('Time [s]'); ylabel('Speed [rpm]');
 title('Reaction & Momentum Wheel Speeds');
 legend('X (RW)', 'Y (IW)', 'Z (RW)', 'RW/IW Max', 'Location', 'best');
 
-% 3) Spacecraft angular velocity
-figure('Name', 'Angular Velocity', 'Color', 'w');
-plot(t, w_b(:,1), 'r', t, w_b(:,2), 'g', t, w_b(:,3), 'b', ...
-    t, vecnorm(w_b, 2, 2), 'm--', 'LineWidth', 1.2);
-grid on; xlabel('Time [s]'); ylabel('\omega [rad/s]');
-title('Spacecraft Angular Velocity');
-legend('\omega_x', '\omega_y', '\omega_z', '||\omega||', 'Location', 'best');
-
-%% True Pointing Error wrt A_target
-A_r = A_real;
-N_s = size(A_r, 3);
-t_a = linspace(0, out.tout(end), N_s)';
-
-theta_err = zeros(N_s, 1);
-for k = 1:N_s
-    c_val = (trace(A_r(:,:,k) * A_target') - 1) / 2;
-    theta_err(k) = acosd(max(-1, min(1, c_val)));
-end
-
-figure('Name', 'True Pointing Error', 'Color', 'w');
-plot(t_a, theta_err, 'b', 'LineWidth', 1.2);
-grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
-title('True Pointing Error wrt A_{target}');
-
-err_T  = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target') - 1) / 2)));
-err_Tr = acosd(max(-1, min(1, (trace(A_r(:,:,end) * A_target ) - 1) / 2)));
-
-%% True Pointing Error wrt Active Target (Sun / Cassiopeia)
-A_r = out.A_BN;
-N_s = size(A_r, 3);
-t_a = linspace(0, out.tout(end), N_s)';
-ecl_at_a = interp1(t, double(out.its_eclipse_time), t_a, 'nearest') > 0.5;
-
-theta_err = zeros(N_s, 1);
-for k = 1:N_s
-    if ecl_at_a(k)
-        A_ref = A_target;
-    else
-        A_ref = A_target_sun;
-    end
-    c_val = (trace(A_r(:,:,k) * A_ref') - 1) / 2;
-    theta_err(k) = acosd(max(-1, min(1, c_val)));
-end
-
-figure('Name', 'True Pointing Error', 'Color', 'w');
-plot(t_a, theta_err, 'b', 'LineWidth', 1.2); hold on;
-if ~isempty(ecl_i)
-    xline(t(ecl_i), 'r--', 'Eclipse start');
-    xline(t(ecl_f), 'g--', 'Eclipse end');
-end
-grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
-title('True Pointing Error wrt Active Target (Sun / Cassiopeia)');
-
 %% Attitude Determination Error (A_est vs true A_BN)
-A_e  = out.A_est;
-N_e  = size(A_e, 3);
-dt_e = out.tout(end) / (N_e - 1);
+ecl_at_a = interp1(t, double(out.its_eclipse_time), t_tilde, 'nearest') > 0.5;
 
-% Last available estimate at each true-attitude time (rates differ)
-idx = min(max(floor(t_a/dt_e + 1e-6) + 1, 1), N_e);
-
-% Rotation angle from an error DCM, accurate at small angles
 ang = @(E) atan2d(0.5*norm([E(2,3)-E(3,2); E(3,1)-E(1,3); E(1,2)-E(2,1)]), ...
     (trace(E) - 1)/2);
 
-theta_est    = zeros(N_s, 1);   % estimated vs true
-theta_pt_est = zeros(N_s, 1);   % estimated vs target
-for k = 1:N_s
+theta_est    = zeros(N_samples, 1);
+theta_pt_est = zeros(N_samples, 1);
+for k = 1:N_samples
     if ecl_at_a(k)
         A_ref = A_target;
     else
         A_ref = A_target_sun;
     end
-    A_k = A_e(:,:,idx(k));
-    theta_est(k)    = ang(A_k * A_r(:,:,k)');
+    A_k = A_est(:,:,k);
+    theta_est(k)    = ang(A_k * A_real(:,:,k)');
     theta_pt_est(k) = ang(A_k * A_ref');
 end
 
 figure('Name', 'Attitude Determination Error', 'Color', 'w');
 
 subplot(2,1,1);
-semilogy(t_a, theta_est, 'b', 'LineWidth', 1.2); hold on;
+semilogy(t_tilde, theta_est, 'b', 'LineWidth', 1.2); hold on;
 if ~isempty(ecl_i)
     xline(t(ecl_i), 'r--', 'Eclipse start');
     xline(t(ecl_f), 'g--', 'Eclipse end');
@@ -484,8 +465,81 @@ grid on; xlabel('Time [s]'); ylabel('\theta_{est} [deg]');
 title('Attitude Determination Error (A_{est} vs A_{BN})');
 
 subplot(2,1,2);
-plot(t_a, theta_err, 'b', 'LineWidth', 1.2); hold on;
-plot(t_a, theta_pt_est, 'r--', 'LineWidth', 1);
+plot(t_theta, theta_err, 'b', 'LineWidth', 1.2); hold on;
+plot(t_tilde, theta_pt_est, 'r--', 'LineWidth', 1);
 grid on; xlabel('Time [s]'); ylabel('\theta_e [deg]');
 legend('True', 'Estimated');
 title('Pointing Error wrt Active Target');
+
+%% Pointing Error with Steady-State Inset
+c_true = [0.00 0.30 0.72];
+c_est  = [0.85 0.16 0.16];
+
+fig = figure('Name', 'Pointing Error (Inset)', 'Color', 'w');
+
+ax1 = axes('Position', [0.08 0.14 0.89 0.78]); hold(ax1, 'on');
+plot(ax1, t_theta, theta_err,    '-',  'Color', c_true, 'LineWidth', 1.7, 'DisplayName', 'True');
+plot(ax1, t_tilde, theta_pt_est, '--', 'Color', c_est,  'LineWidth', 1.1, 'DisplayName', 'Estimated');
+
+if ~isempty(ecl_i)
+    xline(ax1, t(ecl_i), '--', 'Eclipse start', 'Color', [0.55 0.55 0.55], ...
+        'LabelOrientation', 'aligned', 'LabelHorizontalAlignment', 'right', ...
+        'DisplayName', 'Eclipse');
+    xline(ax1, t(ecl_f), '--', 'Eclipse end',   'Color', [0.55 0.55 0.55], ...
+        'LabelOrientation', 'aligned', 'LabelHorizontalAlignment', 'left', ...
+        'HandleVisibility', 'off');
+end
+
+xlim(ax1, [0 t(end)]); ylim(ax1, [0 115]);
+xlabel(ax1, 'Time [s]'); ylabel(ax1, 'Pointing Error [deg]');
+title(ax1, 'Pointing Error wrt Active Target');
+grid(ax1, 'on'); box(ax1, 'off'); set(ax1, 'FontSize', 11);
+legend(ax1, 'Orientation', 'horizontal', 'Location', 'northeast');
+
+% Steady-state eclipse zoom window (Cassiopeia pointing)
+x_z = [3500, 3700];
+plot(ax1, x_z, [0 0], 'k', 'LineWidth', 2.4, 'HandleVisibility', 'off');
+
+% Plot Estimated first so sensor noise does not occlude the True curve
+ax2 = axes('Position', [0.44 0.45 0.195 0.37]); hold(ax2, 'on');
+plot(ax2, t_tilde, theta_pt_est, '-', 'Color', c_est,  'LineWidth', 0.45);
+plot(ax2, t_theta, theta_err,    '-', 'Color', c_true, 'LineWidth', 1.5);
+xlim(ax2, x_z);
+m1 = t_theta >= x_z(1) & t_theta <= x_z(2);
+m2 = t_tilde >= x_z(1) & t_tilde <= x_z(2);
+ylim(ax2, [0, max([theta_err(m1); theta_pt_est(m2)]) * 1.15]);
+grid(ax2, 'on'); box(ax2, 'on'); set(ax2, 'FontSize', 9);
+
+% Map zoom bounds to normalized figure coordinates for connector lines
+p1 = ax1.Position; p2 = ax2.Position;
+xf = p1(1) + (x_z - ax1.XLim(1)) / diff(ax1.XLim) * p1(3);
+yf = p1(2) + (0   - ax1.YLim(1)) / diff(ax1.YLim) * p1(4);
+annotation(fig, 'line', [xf(1), p2(1)], [yf, p2(2)], 'Color', 'k', 'LineWidth', 1);
+annotation(fig, 'line', [xf(2), p2(1)+p2(3)], [yf, p2(2)], 'Color', 'k', 'LineWidth', 1);
+
+%% Summary metrics for Chapter 3 tables
+m_sun = (t_theta > 300 & t_theta < t(ecl_i)-10) | (t_theta > t(ecl_f)+250);
+m_ecl = (t_theta > t(ecl_i)+250 & t_theta < t(ecl_f)-10);
+
+% Slew settling times (< 0.1 deg after each transition)
+t_slew_init = t_theta(find(t_theta > 100 & theta_err < 0.1, 1, 'first'));
+t_slew_in   = t_theta(find(t_theta > t(ecl_i)+5 & theta_err < 0.1, 1, 'first')) - t(ecl_i);
+t_slew_out  = t_theta(find(t_theta > t(ecl_f)+5 & theta_err < 0.1, 1, 'first')) - t(ecl_f);
+
+fprintf('\n=== CHAPTER 3 METRICS ===\n');
+fprintf('Eclipse window: [%.1f, %.1f] s (duration %.1f s)\n', t(ecl_i), t(ecl_f), t(ecl_f)-t(ecl_i));
+fprintf('Disturbances max [Nm]: M_mag=%.2e | M_GG=%.2e | M_SRP=%.2e\n', ...
+    max(vecnorm(M_mag,2,2)), max(vecnorm(M_gg,2,2)), max(vecnorm(M_srp,2,2)));
+fprintf('Slews (<0.1 deg): init=%.1f s | ecl_in=%.1f s | ecl_out=%.1f s\n', ...
+    t_slew_init, t_slew_in, t_slew_out);
+fprintf('Sun SS pointing [deg]: mean=%.4f | std=%.4f | max=%.4f\n', ...
+    mean(theta_err(m_sun)), std(theta_err(m_sun)), max(theta_err(m_sun)));
+fprintf('Eclipse SS pointing [deg]: mean=%.4f | std=%.4f | max=%.4f\n', ...
+    mean(theta_err(m_ecl)), std(theta_err(m_ecl)), max(theta_err(m_ecl)));
+fprintf('ST 1-sigma [arcsec]: roll=%.2f | pitch=%.2f | yaw=%.2f\n', ...
+    std(error_roll_arcsec(mask_st)), std(error_pitch_arcsec(mask_st)), std(error_yaw_arcsec(mask_st)));
+fprintf('Actuators: max |M_c|=%.2f mNm | RW_X [%.0f, %.0f] rpm | IW_Y [%.0f, %.0f] rpm | RW_Z [%.0f, %.0f] rpm\n', ...
+    max(abs(M_c(:)))*1e3, ...
+    min(w_whl(:,1)/rpm2rad), max(w_whl(:,1)/rpm2rad), ...
+    min(w_whl(:,2)/rpm2rad), max(w_whl(:,2)/rpm2rad), ...
+    min(w_whl(:,3)/rpm2rad), max(w_whl(:,3)/rpm2rad));

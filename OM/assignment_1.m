@@ -142,6 +142,24 @@ tspan_ME = 0 : 100 : (mjd2000_t2  - mjd2000_tfb)*24*3600;
 ss_AM = ss_AM';
 ss_ME = ss_ME';
 
+% orbital parameters of the interplanetary legs
+[a1, e1, i1, OM1, om1, ~] = car2kep(ss_AM0(1:3), ss_AM0(4:6), mu_S);
+[a2, e2, i2, OM2, om2, ~] = car2kep(ss_ME0(1:3), ss_ME0(4:6), mu_S);
+
+fprintf('\n--- Leg 1 (AM0) ---\n');
+fprintf('  a  = %.4f km\n', a1);
+fprintf('  e  = %.6f\n', e1);
+fprintf('  i  = %.4f deg\n', rad2deg(i1));
+fprintf('  OM = %.4f deg\n', rad2deg(OM1));
+fprintf('  om = %.4f deg\n', rad2deg(om1));
+
+fprintf('\n--- Leg 2 (ME0) ---\n');
+fprintf('  a  = %.4f km\n', a2);
+fprintf('  e  = %.6f\n', e2);
+fprintf('  i  = %.4f deg\n', rad2deg(i2));
+fprintf('  OM = %.4f deg\n', rad2deg(OM2));
+fprintf('  om = %.4f deg\n', rad2deg(om2));
+
 %% Plots
 % Plot of nominal trajectories
 
@@ -270,6 +288,16 @@ vv_inf_f = v_inf_f * Rodrigues(vv_inf_i/norm(vv_inf_i), uu, delta);
 
 VV_f = vv_inf_f + vv_M;
 
+% orbital parameters of the off-nominal hyperbola
+fprintf('\n--- Off-nominal fly-by hyperbola ---\n');
+fprintf('  a = %.4f km\n', a_f);
+fprintf('  e = %.6f\n', e_f);
+fprintf('  delta_f = %.4f deg\n', rad2deg(delta_f));
+fprintf('  delta   = %.4f deg\n', rad2deg(delta));
+fprintf('  vv_inf_f = [%.4f, %.4f, %.4f] km/s\n', vv_inf_f(1), vv_inf_f(2), vv_inf_f(3));
+fprintf('  h_p = %.4f km\n', h_p);
+fprintf('  r_p = %.4f km\n', r_p);
+
 %% Plots of the off-nominal case
 
 % Plot of the hyperbola
@@ -312,14 +340,31 @@ legend('Pericentre', 'Mars', 'Outgoing hyperbola', 'Incoming hyperbola', 'Locati
 
 % Plot of the interplanetary trajectory
 ss0 = [rr_M; VV_f];
-tf = (mjd2000_t2 - mjd2000_tfb)*(24*3600);
-tspan = 0:100:tf;
+tf  = (mjd2000_t2 - mjd2000_tfb)*(24*3600);
+tspan = 0 : 100  :tf;
 
 [t, ss, orb] = propagate_orbit(ss0, tspan, mu_S);
 
 rr_sc = ss(end,1:3);
 
 distance = norm(rr_E - rr_sc');
+
+% orbital parameters of the new 2 leg
+[a2_f, e2_f, i2_f, OM2_f, om2_f, ~] = car2kep(ss0(1:3), ss0(4:6), mu_S);
+
+fprintf('\n--- Leg 2 (failed fly-by) ---\n');
+fprintf('  a  = %.4f km\n', a2_f);
+fprintf('  e  = %.6f\n', e2_f);
+fprintf('  i  = %.4f deg\n', rad2deg(i2_f));
+fprintf('  OM = %.4f deg\n', rad2deg(OM2_f));
+fprintf('  om = %.4f deg\n', rad2deg(om2_f));
+
+fprintf('\n--- trajectory error ---\n');
+fprintf('  delta_a  = %.4f km\n', a2_f - a2);
+fprintf('  delta_e  = %.6f\n', e2_f - e2);
+fprintf('  delta_i  = %.4f deg\n', rad2deg(i2_f - i2));
+fprintf('  delta_OM = %.4f deg\n', rad2deg(OM2_f - OM2));
+fprintf('  delta_om = %.4f deg\n', rad2deg(om2_f - om2));
 
 %% Final clean summary
 fprintf('\nSUBMISSION VALUES\n');
